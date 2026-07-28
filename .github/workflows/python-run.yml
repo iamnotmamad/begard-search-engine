@@ -1,18 +1,18 @@
-name: Run Flask Server
+name: Run Begard Beta (Public)
 
 on:
   workflow_dispatch:
     inputs:
       duration_minutes:
-        description: 'چند دقیقه سرور روشن بماند'
+        description: 'چند دقیقه سرور بتا روشن بماند (حداکثر ~340)'
         required: false
-        default: '15'
+        default: '60'
 
 jobs:
-  run-server:
-    name: Run Begard Flask Server
+  run-beta:
+    name: Run Begard Beta Server
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 360
 
     steps:
       - name: Checkout repository
@@ -35,9 +35,10 @@ jobs:
           chmod +x cloudflared
           sudo mv cloudflared /usr/local/bin/cloudflared
 
-      - name: Start Flask app (web-only mode)
+      - name: Start Begard (web + background crawler)
         run: |
-          nohup python app.py --web-only > flask.log 2>&1 &
+          # اجرای کامل اپ: سرور وب + کرالر پس‌زمینه که از feeds/urls.txt سایت‌های seed را می‌خزد
+          nohup python app.py > flask.log 2>&1 &
           echo "Waiting for Flask server on port 5000..."
           for i in $(seq 1 30); do
             if curl -sf http://127.0.0.1:5000/ > /dev/null; then
@@ -46,8 +47,8 @@ jobs:
             fi
             sleep 1
           done
-          echo "----- flask.log -----"
-          cat flask.log || true
+          echo "----- flask.log (last 40 lines) -----"
+          tail -n 40 flask.log || true
 
       - name: Start Cloudflare Tunnel and get public URL
         run: |
@@ -69,12 +70,19 @@ jobs:
           fi
 
           echo "SERVER_URL=$URL" >> "$GITHUB_ENV"
-          echo "### 🌐 آدرس وب سرور" >> "$GITHUB_STEP_SUMMARY"
+          echo "### 🌐 آدرس بتای Begard" >> "$GITHUB_STEP_SUMMARY"
           echo "$URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "این آدرس تا پایان اجرای این job فعال است." >> "$GITHUB_STEP_SUMMARY"
           echo "Server URL: $URL"
 
-      - name: Keep server alive
+      - name: Keep beta alive
         run: |
-          echo "Server will stay up for ${{ github.event.inputs.duration_minutes }} minutes."
+          echo "Beta will stay up for ${{ github.event.inputs.duration_minutes }} minutes."
           echo "Public URL: $SERVER_URL"
           sleep $(( ${{ github.event.inputs.duration_minutes }} * 60 ))
+
+      - name: Show final crawler/server logs
+        if: always()
+        run: |
+          echo "----- flask.log (last 60 lines) -----"
+          tail -n 60 flask.log || true
