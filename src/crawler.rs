@@ -257,10 +257,14 @@ async fn fetch_robots_cached(client: &reqwest::Client, origin: &str) -> String {
     }
     // A slow/hanging robots.txt must never block a page fetch: cap it at
     // ~1.8s and treat misses/timeouts as "no rules" (cached for 10 minutes).
+    let robots_url = format!("{origin}/robots.txt");
+    if !crate::fetch::is_allowed_public_url_str(&robots_url) {
+        return String::new();
+    }
     let text = match tokio::time::timeout(
         std::time::Duration::from_millis(1800),
         async {
-            match client.get(format!("{origin}/robots.txt")).send().await {
+            match client.get(&robots_url).send().await {
                 Ok(resp) if resp.status().is_success() => {
                     resp.text().await.unwrap_or_default()
                 }
@@ -316,6 +320,9 @@ async fn crawl_one(
     new_id: usize,
 ) -> Result<Fetched, String> {
     let parsed = reqwest::Url::parse(url).map_err(|e| e.to_string())?;
+    if !crate::fetch::is_allowed_public_url(&parsed) {
+        return Err(format!("blocked private or unsupported URL: {url}"));
+    }
     let origin = format!("{}://{}", parsed.scheme(), parsed.host_str().unwrap_or(""));
     let rules = robots_rules_for(client, &origin).await;
     let pq = match parsed.query() {
@@ -624,6 +631,9 @@ async fn fetch_sitemap_links(
             continue;
         }
         processed += 1;
+        if !crate::fetch::is_allowed_public_url_str(&sm) {
+            continue;
+        }
         let Ok(resp) = client.get(&sm).send().await else { continue };
         if !resp.status().is_success() {
             continue;
@@ -689,6 +699,9 @@ async fn fetch_feed_links(
     for feed in feeds.into_iter().take(8) {
         if out.len() >= limit {
             break;
+        }
+        if !crate::fetch::is_allowed_public_url_str(&feed) {
+            continue;
         }
         let Ok(resp) = client.get(&feed).send().await else { continue };
         if !resp.status().is_success() {
@@ -1802,24 +1815,32 @@ pub async fn discover_new_sites<F: FnMut(String)>(
 }
 
 pub fn http_client() -> reqwest::Client {
-    // Many Persian sites (especially university journal subdomains and small
-    // municipal portals) use self-signed or hostname-mismatched TLS certs.
-    // We only parse public HTML and never send credentials, so accepting them
-    // is far more useful than dropping thousands of real sites.
-    //
     // Tuned for 500 simultaneous cross-site requests: short connect timeout,
     // one idle pooled socket per host, TCP_NODELAY, and no unbounded pool.
-    reqwest::Client::builder()
+    // The shared SSRF guard (private-IP DNS filter + safe redirect policy) is
+    // always enabled. Invalid TLS certificates are rejected by default; some
+    // small Persian sites use broken certs, so operators can opt in with
+    // BEGARD_CRAWLER_ALLOW_INVALID_CERTS=1 (never send credentials while set).
+    let insecure_tls = std::env::var("BEGARD_CRAWLER_ALLOW_INVALID_CERTS")
+        .map(|v| {
+            let t = v.trim().to_ascii_lowercase();
+            t == "1" || t == "true" || t == "yes" || t == "on"
+        })
+        .unwrap_or(false);
+    let mut builder = crate::fetch::secure_client_builder()
         .timeout(std::time::Duration::from_secs(15))
         .connect_timeout(std::time::Duration::from_secs(6))
         .pool_max_idle_per_host(1)
         .pool_idle_timeout(std::time::Duration::from_secs(30))
         .tcp_nodelay(true)
-        .danger_accept_invalid_certs(true)
-        .danger_accept_invalid_hostnames(true)
-        .user_agent("BegardBot/2.0")
-        .build()
-        .expect("client")
+        .redirect(crate::fetch::safe_redirect_policy(10))
+        .user_agent("BegardBot/2.0");
+    if insecure_tls {
+        builder = builder
+            .danger_accept_invalid_certs(true)
+            .danger_accept_invalid_hostnames(true);
+    }
+    builder.build().expect("client")
 }
 
 #[cfg(test)]

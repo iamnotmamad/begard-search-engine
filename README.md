@@ -171,7 +171,8 @@ deterministic fallback when the model is unavailable.
 | Crawler | `CRAWLER_WORKERS` (default 500), `CRAWLER_NEW_SITE_WORKERS`, `CRAWLER_MAIN_SECTION_WORKERS`, `CRAWLER_MISC_PAGE_WORKERS`, `CRAWLER_TIMEOUT` | Adaptive AIMD window keeps sockets healthy |
 | Discovery | `DISCOVERY_INTERVAL_SECS`, `DISCOVERY_DAILY_LIMIT`, `DISCOVERY_RESULTS=30`, `DISCOVERY_BACKEND=auto` | Keyless `ddgs`; no API keys, no Google |
 | Result agent | `RESULT_AGENT_ENABLED`, `RESULT_AGENT_INTERVAL_SECS`, `RESULT_AGENT_MAX_QUERIES`, `RESULT_AGENT_WEAK_HITS` | Periodic weak-query rescue |
-| Admin | `BEGARD_ADMIN_PASSWORD` (default `26mio`) | Protects `/admin*` and `/api/v1/admin/*` |
+| Admin | `BEGARD_ADMIN_PASSWORD` (default `26mio`) | Protects `/admin*`, `/api/v1/admin/*` and mutating crawl/reload/agent endpoints |
+| HTTP security | `BEGARD_COOKIE_SECURE` (auto behind HTTPS), `BEGARD_CRAWLER_ALLOW_INVALID_CERTS` (default `0`) | Secure cookies, CSP/security headers, SSRF-safe DNS/redirects, TLS verification on by default |
 | Data | `--data DIR` (default `data`) | `docs.json`, `begard.db`, `topics.json`, `live_feedback.csv`, runtime lexicon |
 
 See [`.env.example`](.env.example) for the full annotated list.
@@ -376,18 +377,25 @@ accent, Safe Search, AI prefs), `ai.tsx` (`AiStatusProvider` exposing effective
 - `POST/GET /api/v1/live-feedback` (JSON `safe_search` supported)
 - `POST /api/v1/ai-sort`
 - Auth: `POST /api/v1/auth/signup|login|logout|profile`, `GET /api/v1/auth/me`
-- `GET/POST /api/v1/suggest-site`
-- `POST /api/v1/crawl`, `POST /api/v1/index-site`, `GET /api/v1/site`, `GET /api/v1/frontier`, `POST /api/v1/frontier/retry`
-- Query tools: `/api/v1/learned`, `/api/v1/lexicon`, `/api/v1/lexicon/grow`, `/api/v1/topics`, `/api/v1/query-intel`, `/api/v1/link-score`, `/api/v1/robots`
+- `GET/POST /api/v1/suggest-site` (requires a signed-in account)
+- `GET /api/v1/site`, `GET /api/v1/frontier`
+- Query tools: `/api/v1/learned`, `/api/v1/lexicon`, `/api/v1/topics`, `/api/v1/query-intel`, `/api/v1/link-score`, `/api/v1/robots`
 - `GET /health`, `/robots.txt`, `/sitemap.xml`, `/opensearch.xml`, `/favicon.svg`, `/favicon/{domain}`, `/fonts/Vazir.woff`
-- `POST /api/v1/reload`, `POST /api/v1/auto-crawl`
 - `GET /api/v1/agents`, `/api/v1/sorter`, `/api/v1/finder-helper`, `/api/v1/notebooks`
 
+All responses carry browser hardening headers (CSP, `X-Content-Type-Options`,
+`X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, COOP/CORP; HSTS over HTTPS).
+Session/guest cookies are `HttpOnly` + `SameSite=Lax` and `Secure` over HTTPS.
+
 ### Admin (password protected)
-`/admin`, `/admin/crawl` (unlisted SPA pages) and `/api/v1/admin/*`. Auth via HTTP Basic
+`/admin`, `/admin/crawl` (unlisted SPA pages), `/api/v1/admin/*`, and mutating
+crawl/agent endpoints (`POST /api/v1/crawl`, `/api/v1/index-site`, `/api/v1/reload`,
+`/api/v1/auto-crawl`, `/api/v1/frontier/retry`, `/api/v1/sorter/run`,
+`/api/v1/finder-helper/run`, `/api/v1/lexicon/grow`). Auth via HTTP Basic
 (any username + admin password), `X-Admin-Token` header, or `?token=` query parameter.
 Default password `26mio`; override with `BEGARD_ADMIN_PASSWORD` (legacy
-`BEGARD_ADMIN_TOKEN` also works).
+`BEGARD_ADMIN_TOKEN` also works). Comparisons are constant-time and empty expected
+passwords fail closed.
 
 - `GET /api/v1/admin/crawl/status` — counts, control, effective flags, discovery, agents,
   crawler telemetry, RSS, docs, `unsafe_docs`, http cache, `ai_cache_rows`
@@ -400,6 +408,9 @@ Default password `26mio`; override with `BEGARD_ADMIN_PASSWORD` (legacy
 - `POST /api/v1/admin/crawl/cache/clear` — clear AI overview/sort/rescue cache
 - `GET /api/v1/admin/crawl/export?format=csv|json`, `GET /api/v1/admin/crawl/audit`
 - `POST /api/v1/admin/crawl/tick`, `POST /api/v1/admin/crawl/purge-domain`
+- `POST /api/v1/crawl`, `/api/v1/index-site`, `/api/v1/frontier/retry`, `/api/v1/reload`,
+  `/api/v1/auto-crawl`, `/api/v1/sorter/run`, `/api/v1/finder-helper/run`,
+  `/api/v1/lexicon/grow` (same admin password gate)
 
 ---
 

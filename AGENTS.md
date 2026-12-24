@@ -75,9 +75,20 @@ LLM endpoint errors (e.g. 429) must degrade to deterministic fallbacks.
   deserializer). Background loops always run and poll effective flags; disabled agents
   keep deterministic fallbacks. `crawler`, `discovery`, `result-sort`, `sorter`,
   `finder-helper` share `/api/v1/agents`; the chat/summary AI agent is separate.
-- **Admin panel** (`/admin`, `/admin/crawl`, `/api/v1/admin/*`) is unlisted (no public
-  links). Default password `26mio`; override with `BEGARD_ADMIN_PASSWORD`; accepts HTTP
-  Basic, `X-Admin-Token`, or `?token=`. Never weaken auth or add public links.
+- **Admin panel** (`/admin`, `/admin/crawl`, `/api/v1/admin/*`, plus mutating
+  crawl/agent/reload paths such as `/api/v1/crawl`, `/api/v1/index-site`,
+  `/api/v1/reload`, `/api/v1/auto-crawl`, `/api/v1/frontier/retry`,
+  `/api/v1/sorter/run`, `/api/v1/finder-helper/run`, `/api/v1/lexicon/grow`) is
+  unlisted (no public links). Default password `26mio`; override with
+  `BEGARD_ADMIN_PASSWORD`; accepts HTTP Basic, `X-Admin-Token`, or `?token=`.
+  Comparisons are constant-time and empty expected passwords fail closed. Never weaken
+  auth or add public links.
+- **SSRF / browser security**: outbound fetchers (crawler, AI `web_fetch`, favicons,
+  robots/suggestions) must use `fetch::is_allowed_public_url` +
+  `fetch::secure_client_builder()` (DNS-filtering resolver) and
+  `fetch::safe_redirect_policy`. Global middleware adds security headers; cookies are
+  HttpOnly/SameSite=Lax and Secure over HTTPS (`BEGARD_COOKIE_SECURE=1` forces it).
+  Keep TLS verification on by default (`BEGARD_CRAWLER_ALLOW_INVALID_CERTS` is opt-in).
 - **UI**: Persian-first/RTL; only explicit Settings "English · LTR" switches to LTR.
   Flat transparent hairline glass with backdrop blur, minimal SVG background shapes,
   non-sticky bars, `html { zoom: .93 }`. Use `t(fa, en)` for strings.

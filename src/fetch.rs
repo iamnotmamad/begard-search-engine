@@ -332,33 +332,150 @@ pub struct FetchedPage {
     pub text: String,
 }
 
-/// Reject loopback/private/link-local hosts so the web-fetch tool can never
-/// be pointed at internal services by a crafted query.
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::sync::Arc;
+
+/// Reject loopback/private/link-local/reserved addresses at the IP level so
+/// SSRF guards also cover hostnames that resolve to internal services and
+/// literal IPv4/IPv6 addresses in any notation.
+pub fn is_blocked_ip(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => is_blocked_ipv4(v4),
+        IpAddr::V6(v6) => is_blocked_ipv6(v6),
+    }
+}
+
+fn is_blocked_ipv4(v4: Ipv4Addr) -> bool {
+    let o = v4.octets();
+    v4.is_loopback()
+        || v4.is_private()
+        || v4.is_link_local()
+        || v4.is_unspecified()
+        || v4.is_broadcast()
+        || v4.is_multicast()
+        || o[0] == 0
+        || (o[0] == 100 && (o[1] & 0xc0) == 64) // CGNAT 100.64.0.0/10
+        || (o[0] == 192 && o[1] == 0 && o[2] == 0)
+        || (o[0] == 192 && o[1] == 0 && o[2] == 2)
+        || (o[0] == 198 && (o[1] & 0xfe) == 18) // benchmarking 198.18.0.0/15
+        || (o[0] == 198 && o[1] == 51 && o[2] == 100)
+        || (o[0] == 203 && o[1] == 0 && o[2] == 113)
+        || o[0] >= 240
+}
+
+fn is_blocked_ipv6(v6: Ipv6Addr) -> bool {
+    if let Some(v4) = v6.to_ipv4_mapped() {
+        return is_blocked_ipv4(v4);
+    }
+    let s = v6.segments();
+    v6.is_loopback()
+        || v6.is_unspecified()
+        || v6.is_multicast()
+        || (s[0] & 0xfe00) == 0xfc00 // unique local fc00::/7
+        || (s[0] & 0xffc0) == 0xfe80 // link-local fe80::/10
+        || (s[0] & 0xffc0) == 0xfec0 // site-local fec0::/10
+        || (s[0] == 0x2001 && s[1] == 0x0db8) // documentation 2001:db8::/32
+        || (s[0] == 0x0064 && s[1] == 0xff9b) // NAT64 64:ff9b::/96
+        || (s[0] == 0x0100 && s[1] == 0 && s[2] == 0 && s[3] == 0) // discard-only 100::/64
+        || (s[0] == 0 && s[1] == 0) // deprecated IPv4-compatible ::/96
+}
+
+/// Reject loopback/private/link-local hosts so outbound fetchers can never
+/// be pointed at internal services by a crafted query, seed, suggestion or
+/// redirect. Hostname patterns are checked here; resolved addresses are
+/// filtered by [`SafeResolver`] at connect time.
 pub fn is_blocked_host(host: &str) -> bool {
-    let h = host.trim_matches(['[', ']']).to_lowercase();
+    // Normalize first: surrounding whitespace, IPv6 brackets and a trailing
+    // DNS root dot must not let " localhost. " or "[::1]." slip through.
+    let lower = host.trim().to_lowercase();
+    let h = lower
+        .trim_end_matches('.')
+        .trim_matches(['[', ']'])
+        .trim_end_matches('.');
     if h.is_empty()
+        || h.len() > 253
         || h == "localhost"
         || h.ends_with(".localhost")
         || h.ends_with(".local")
         || h.ends_with(".internal")
+        || h.ends_with(".home.arpa")
     {
         return true;
     }
-    if let Ok(ip) = h.parse::<std::net::IpAddr>() {
-        return match ip {
-            std::net::IpAddr::V4(v4) => {
-                v4.is_loopback()
-                    || v4.is_private()
-                    || v4.is_link_local()
-                    || v4.is_unspecified()
-                    || v4.is_broadcast()
-            }
-            std::net::IpAddr::V6(v6) => {
-                v6.is_loopback() || v6.is_unspecified() || (v6.segments()[0] & 0xfe00) == 0xfc00
-            }
-        };
+    // Literal IPv4/IPv6, including shorthand IPv4 forms the URL parser
+    // normalizes (e.g. 2130706433 -> 127.0.0.1).
+    if let Ok(ip) = h.parse::<IpAddr>() {
+        return is_blocked_ip(ip);
+    }
+    if let Ok(ip) = h.parse::<Ipv4Addr>() {
+        return is_blocked_ipv4(ip);
     }
     false
+}
+
+/// True only for public http(s) URLs without embedded credentials.
+pub fn is_allowed_public_url(url: &reqwest::Url) -> bool {
+    if !matches!(url.scheme(), "http" | "https")
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return false;
+    }
+    match url.host_str() {
+        Some(host) => !is_blocked_host(host),
+        None => false,
+    }
+}
+
+pub fn is_allowed_public_url_str(raw: &str) -> bool {
+    reqwest::Url::parse(raw)
+        .map(|u| is_allowed_public_url(&u))
+        .unwrap_or(false)
+}
+
+/// Redirect policy that refuses hops to non-http(s) schemes or private,
+/// loopback and link-local targets (including literal IPs) at every hop.
+pub fn safe_redirect_policy(max_redirects: usize) -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(move |attempt| {
+        if attempt.previous().len() > max_redirects {
+            attempt.error("too many redirects")
+        } else if !is_allowed_public_url(attempt.url()) {
+            attempt.error("refused redirect to private or unsupported URL")
+        } else {
+            attempt.follow()
+        }
+    })
+}
+
+/// DNS resolver wrapper that drops loopback/private/link-local/reserved
+/// addresses returned by DNS, closing the DNS-rebinding/redirect SSRF gap.
+pub struct SafeResolver;
+
+impl reqwest::dns::Resolve for SafeResolver {
+    fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        let host = name.as_str().to_string();
+        Box::pin(async move {
+            if is_blocked_host(&host) {
+                return Err("blocked host".into());
+            }
+            let addrs = tokio::net::lookup_host((host.as_str(), 0u16))
+                .await
+                .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { Box::new(e) })?;
+            let safe: Vec<SocketAddr> = addrs
+                .filter(|addr: &SocketAddr| !is_blocked_ip(addr.ip()))
+                .collect();
+            if safe.is_empty() {
+                return Err("host resolves only to blocked addresses".into());
+            }
+            Ok(Box::new(safe.into_iter()) as reqwest::dns::Addrs)
+        })
+    }
+}
+
+/// Builder preconfigured with the SSRF-safe DNS resolver. Callers still set
+/// timeouts/TLS/User-Agent and must use [`safe_redirect_policy`].
+pub fn secure_client_builder() -> reqwest::ClientBuilder {
+    reqwest::Client::builder().dns_resolver2(Arc::new(SafeResolver))
 }
 
 fn extract_title(html: &str) -> String {
@@ -383,17 +500,13 @@ fn extract_title(html: &str) -> String {
 /// blocked/private host.
 async fn fetch_raw(url: &str, timeout_ms: u64) -> Option<(String, String)> {
     let parsed = reqwest::Url::parse(url).ok()?;
-    if !matches!(parsed.scheme(), "http" | "https") {
+    if !is_allowed_public_url(&parsed) {
         return None;
     }
-    let host = parsed.host_str()?.to_lowercase();
-    if is_blocked_host(&host) {
-        return None;
-    }
-    let client = reqwest::Client::builder()
+    let client = secure_client_builder()
         .connect_timeout(std::time::Duration::from_millis(timeout_ms.clamp(500, 3000)))
         .timeout(std::time::Duration::from_millis(timeout_ms.clamp(800, 15000)))
-        .redirect(reqwest::redirect::Policy::limited(4))
+        .redirect(safe_redirect_policy(4))
         .user_agent("Mozilla/5.0 (compatible; BegardAiFetcher/1.0)")
         .build()
         .ok()?;
@@ -559,6 +672,31 @@ mod tests {
         assert!(is_blocked_host("printer.local"));
         assert!(!is_blocked_host("fa.wikipedia.org"));
         assert!(!is_blocked_host("8.8.8.8"));
+    }
+
+    #[test]
+    fn blocks_normalized_and_mapped_private_hosts() {
+        assert!(is_blocked_host(" localhost. "));
+        assert!(is_blocked_host("[::1]."));
+        assert!(is_blocked_host("foo.local."));
+        assert!(is_blocked_ip("100.64.0.1".parse().unwrap()));
+        assert!(is_blocked_ip("198.18.0.1".parse().unwrap()));
+        assert!(is_blocked_ip("::ffff:127.0.0.1".parse().unwrap()));
+        assert!(is_blocked_ip("fc00::1".parse().unwrap()));
+        assert!(!is_blocked_ip("8.8.8.8".parse().unwrap()));
+    }
+
+    #[test]
+    fn url_policy_requires_public_http_without_credentials() {
+        assert!(is_allowed_public_url_str("https://fa.wikipedia.org/wiki/پایتون"));
+        assert!(is_allowed_public_url_str("http://example.com/path"));
+        assert!(!is_allowed_public_url_str("http://localhost./"));
+        assert!(!is_allowed_public_url_str("http://127.0.0.1/"));
+        assert!(!is_allowed_public_url_str("http://2130706433/"));
+        assert!(!is_allowed_public_url_str("http://[::ffff:127.0.0.1]/"));
+        assert!(!is_allowed_public_url_str("http://user:pass@example.com/"));
+        assert!(!is_allowed_public_url_str("file:///etc/passwd"));
+        assert!(!is_allowed_public_url_str("not a url"));
     }
 
     #[test]

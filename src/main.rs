@@ -70,8 +70,9 @@ async fn bulk_crawl_seeds(
         base.max_depth,
         timeout_secs
     );
-    let client = reqwest::Client::builder()
+    let client = begard::fetch::secure_client_builder()
         .timeout(Duration::from_secs(timeout_secs))
+        .redirect(begard::fetch::safe_redirect_policy(10))
         .user_agent("BegardBot/2.0")
         .build()?;
     let mut set: JoinSet<(String, Result<Vec<Doc>, String>)> = JoinSet::new();

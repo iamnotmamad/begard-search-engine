@@ -58,9 +58,22 @@ fn b64_decode(input: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// Constant-time comparison of a candidate secret against the expected secret
+/// (hashes both sides first so lengths never leak through timing).
+fn secret_eq(candidate: &str, expected: &str) -> bool {
+    let a = crate::accounts::sha256_hex(candidate.as_bytes());
+    let b = crate::accounts::sha256_hex(expected.as_bytes());
+    let mut diff = 0u8;
+    for (x, y) in a.bytes().zip(b.bytes()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
 /// Whether an admin request proves knowledge of the expected password.
 /// Accepted forms: `X-Admin-Token` header, `?token=` query, or HTTP Basic
-/// auth (`anyuser:<password>`). An empty expected password opens the gate.
+/// auth (`anyuser:<password>`). An empty expected password never authorizes
+/// anyone (fail closed), and comparisons are constant-time.
 pub fn admin_authorized(
     expected: &str,
     header_token: Option<&str>,
@@ -68,9 +81,11 @@ pub fn admin_authorized(
     authorization: Option<&str>,
 ) -> bool {
     if expected.is_empty() {
-        return true;
+        return false;
     }
-    if header_token == Some(expected) || query_token == Some(expected) {
+    if header_token.map(|t| secret_eq(t, expected)).unwrap_or(false)
+        || query_token.map(|t| secret_eq(t, expected)).unwrap_or(false)
+    {
         return true;
     }
     let Some(auth) = authorization else { return false; };
@@ -84,7 +99,7 @@ pub fn admin_authorized(
     let Some(decoded) = b64_decode(rest.trim()) else { return false; };
     let Ok(text) = String::from_utf8(decoded) else { return false; };
     let Some((_, pass)) = text.split_once(':') else { return false; };
-    pass == expected
+    secret_eq(pass, expected)
 }
 
 /// Runtime crawl-management settings persisted in `crawl_meta`.
@@ -586,7 +601,9 @@ mod tests {
         assert!(!admin_authorized("26mio", Some("wrong"), None, None));
         assert!(!admin_authorized("26mio", None, None, Some("Basic YWRtaW46d3Jvbmc=")));
         assert!(!admin_authorized("26mio", None, None, Some("Bearer 26mio")));
-        assert!(admin_authorized("", None, None, None));
+        assert!(!admin_authorized("", None, None, None));
+        assert!(!admin_authorized("", Some(""), None, None));
+        assert!(!admin_authorized("26mio", Some("26mio "), None, None));
         assert_eq!(DEFAULT_ADMIN_PASSWORD, "26mio");
     }
 

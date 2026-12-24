@@ -84,6 +84,18 @@ pub fn env_bool(key: &str, default: bool) -> bool {
     }
 }
 
+/// Parse a boolean env var if present (returns None when unset/empty).
+pub fn env_bool_opt(key: &str) -> Option<bool> {
+    std::env::var(key).ok().and_then(|v| {
+        let t = v.trim().to_ascii_lowercase();
+        if t.is_empty() {
+            None
+        } else {
+            Some(!(t == "0" || t == "false" || t == "no" || t == "off"))
+        }
+    })
+}
+
 pub fn env_usize(key: &str, default: usize) -> usize {
     std::env::var(key)
         .ok()

@@ -21,16 +21,28 @@ and disclosure with you.
 
 ## Security notes for self-hosting
 
-- **Admin panel**: `/admin`, `/admin/crawl` and `/api/v1/admin/*` are protected by an
-  admin password. The default password (`26mio`) is public knowledge — **set
-  `BEGARD_ADMIN_PASSWORD`** to a strong secret before exposing the server, and restrict
-  access to the admin routes at your reverse proxy if possible.
+- **Admin panel**: `/admin`, `/admin/crawl`, `/api/v1/admin/*` and the mutating
+  crawl/agent/reload endpoints (`/api/v1/crawl`, `/api/v1/index-site`, `/api/v1/reload`,
+  `/api/v1/auto-crawl`, `/api/v1/frontier/retry`, `/api/v1/sorter/run`,
+  `/api/v1/finder-helper/run`, `/api/v1/lexicon/grow`) are protected by an admin
+  password. Comparisons are constant-time and an empty expected password fails closed.
+  The default password (`26mio`) is public knowledge — **set `BEGARD_ADMIN_PASSWORD`**
+  to a strong secret before exposing the server, and restrict access to the admin
+  routes at your reverse proxy if possible.
 - **Local server**: `begard serve` binds to `127.0.0.1:5000` by default. If you put it
   behind a public reverse proxy/tunnel, add TLS, rate limiting and authentication for
-  admin APIs.
-- **Outbound fetching**: the AI `web_fetch` tool and crawler refuse local/private/link-
-  local/loopback hosts (SSRF guard in `src/fetch.rs` / crawler filters) and enforce
-  redirect, content-type and byte budgets. Do not disable these guards.
+  admin APIs. Cookies are `HttpOnly` + `SameSite=Lax` and become `Secure` automatically
+  behind HTTPS (`X-Forwarded-Proto`/`Forwarded`) or with `BEGARD_COOKIE_SECURE=1`.
+- **HTTP hardening**: responses include CSP, `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, COOP/CORP and HSTS
+  over HTTPS. Static asset serving rejects traversal components, favicon/submit/robots
+  endpoints validate public URLs, and CSV exports neutralize formula prefixes.
+- **Outbound fetching**: the AI `web_fetch` tool, favicon fetcher, crawler and discovery
+  refuse local/private/link-local/loopback/reserved hosts (SSRF guard in
+  `src/fetch.rs` / crawler filters). Hostnames are resolved through an SSRF-safe DNS
+  resolver and every redirect hop is re-validated; embedded credentials and non-http(s)
+  schemes are rejected. Crawler TLS certificate verification is ON by default; only
+  set `BEGARD_CRAWLER_ALLOW_INVALID_CERTS=1` deliberately. Do not disable these guards.
 - **LLM endpoints**: keep API keys in `.env` or environment variables, never in
   committed files. Model responses are treated as untrusted JSON; the sorter/agent
   parsers validate and clamp returned orders and flags.

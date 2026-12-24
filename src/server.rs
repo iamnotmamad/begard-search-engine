@@ -3377,7 +3377,6 @@ async fn api_live_feedback_log(
     let (total, rows) = live_feedback::recent_user_rows(&path, &key, limit);
     Json(json!({
         "ok": true,
-        "csv": path.to_string_lossy().to_string(),
         "total": total,
         "entries": rows,
     }))
@@ -3867,13 +3866,13 @@ fn extract_suggested_urls(message: &str) -> Vec<String> {
         let Ok(parsed) = reqwest::Url::parse(&with_scheme) else {
             return;
         };
-        if !matches!(parsed.scheme(), "http" | "https") {
+        if !crate::fetch::is_allowed_public_url(&parsed) {
             return;
         }
         let Some(host) = parsed.host_str() else {
             return;
         };
-        if crate::fetch::is_blocked_host(host) || !host.contains('.') {
+        if !host.contains('.') {
             return;
         }
         let normalized = parsed.to_string();
@@ -3938,6 +3937,9 @@ async fn api_suggest_site(
         let Ok(parsed) = reqwest::Url::parse(&url) else {
             continue;
         };
+        if !crate::fetch::is_allowed_public_url(&parsed) {
+            continue;
+        }
         let Some(host) = parsed.host_str() else {
             continue;
         };
@@ -4698,11 +4700,14 @@ async fn api_index_site(
         let idx = state.index.read().await;
         idx.docs().iter().map(|d| d.id + 1).max().unwrap_or(0)
     };
-    let client = reqwest::Client::builder()
+    if !crate::fetch::is_allowed_public_url(&parsed) {
+        return Err((StatusCode::BAD_REQUEST, "only public http/https URLs are allowed".into()));
+    }
+    let client = crate::fetch::secure_client_builder()
         .timeout(Duration::from_secs(12))
         .connect_timeout(Duration::from_secs(4))
         .user_agent("Mozilla/5.0 (compatible; BegardBot/2.0; +https://begard.example/crawler-policy)")
-        .redirect(reqwest::redirect::Policy::limited(5))
+        .redirect(crate::fetch::safe_redirect_policy(5))
         .build()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     let got = crawler::crawl_site_deep(&client, &input.url, start_id, &cfg, |_| {})
@@ -4902,6 +4907,9 @@ async fn api_robots(
     };
     let parsed = reqwest::Url::parse(&url)
         .map_err(|e| (StatusCode::BAD_REQUEST, format!("invalid url: {e}")))?;
+    if !crate::fetch::is_allowed_public_url(&parsed) {
+        return Err((StatusCode::BAD_REQUEST, "only public http/https URLs are allowed".into()));
+    }
     let origin = format!(
         "{}://{}",
         parsed.scheme(),
@@ -5242,11 +5250,45 @@ fn parse_cookies(headers: &HeaderMap) -> HashMap<String, String> {
     out
 }
 
-fn cookie_header(name: &str, value: &str, max_age: i64, http_only: bool) -> String {
+fn cookie_header(name: &str, value: &str, max_age: i64, http_only: bool, secure: bool) -> String {
     format!(
-        "{name}={value}; Path=/; Max-Age={max_age}; SameSite=Lax{}",
-        if http_only { "; HttpOnly" } else { "" }
+        "{name}={value}; Path=/; Max-Age={max_age}; SameSite=Lax{}{}",
+        if http_only { "; HttpOnly" } else { "" },
+        if secure { "; Secure" } else { "" }
     )
+}
+
+/// Mark cookies `Secure` when served over HTTPS (directly or via a TLS
+/// reverse proxy) or when `BEGARD_COOKIE_SECURE=1` forces it. Plain local
+/// HTTP development stays usable.
+fn cookies_secure(headers: &HeaderMap) -> bool {
+    if config::env_bool_opt("BEGARD_COOKIE_SECURE") == Some(true) {
+        return true;
+    }
+    let proto = headers
+        .get("x-forwarded-proto")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.split(',').next())
+        .map(|v| v.trim().eq_ignore_ascii_case("https"))
+        .unwrap_or(false);
+    if proto {
+        return true;
+    }
+    headers
+        .get("forwarded")
+        .and_then(|v| v.to_str().ok())
+        .map(|v| {
+            v.split(';').any(|part| {
+                part.trim()
+                    .split_once('=')
+                    .map(|(k, val)| {
+                        k.trim().eq_ignore_ascii_case("proto")
+                            && val.trim().trim_matches('"').eq_ignore_ascii_case("https")
+                    })
+                    .unwrap_or(false)
+            })
+        })
+        .unwrap_or(false)
 }
 
 fn current_user(state: &AppState, headers: &HeaderMap) -> Option<User> {
@@ -5309,7 +5351,13 @@ async fn guest_identity_mw(
         if let Ok(hv) = HeaderValue::from_str(&combined) {
             req.headers_mut().insert(header::COOKIE, hv);
         }
-        new_guest = Some(cookie_header(GUEST_COOKIE, &tok, 365 * 86400, false));
+        new_guest = Some(cookie_header(
+            GUEST_COOKIE,
+            &tok,
+            365 * 86400,
+            true,
+            cookies_secure(req.headers()),
+        ));
     }
     let mut res = next.run(req).await;
     if let Some(c) = new_guest {
@@ -5361,7 +5409,11 @@ fn user_widget(user: Option<&User>) -> String {
     }
 }
 
-async fn api_auth_signup(State(state): State<Arc<AppState>>, Json(v): Json<Value>) -> Response {
+async fn api_auth_signup(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(v): Json<Value>,
+) -> Response {
     let username = accounts::normalize_username(v.get("username").and_then(|x| x.as_str()).unwrap_or(""));
     if let Err(e) = accounts::validate_username(&username) {
         return json_error(StatusCode::BAD_REQUEST, &e);
@@ -5393,13 +5445,23 @@ async fn api_auth_signup(State(state): State<Arc<AppState>>, Json(v): Json<Value
     match result {
         Ok(user) => json_auth_ok(
             json!({ "ok": true, "user": user }),
-            Some(cookie_header(SESSION_COOKIE, &token, SESSION_TTL_SECS, true)),
+            Some(cookie_header(
+                SESSION_COOKIE,
+                &token,
+                SESSION_TTL_SECS,
+                true,
+                cookies_secure(&headers),
+            )),
         ),
         Err(e) => json_error(StatusCode::CONFLICT, &e),
     }
 }
 
-async fn api_auth_login(State(state): State<Arc<AppState>>, Json(v): Json<Value>) -> Response {
+async fn api_auth_login(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(v): Json<Value>,
+) -> Response {
     let username = accounts::normalize_username(v.get("username").and_then(|x| x.as_str()).unwrap_or(""));
     let password = v.get("password").and_then(|x| x.as_str()).unwrap_or("");
     if username.is_empty() || password.is_empty() {
@@ -5419,7 +5481,13 @@ async fn api_auth_login(State(state): State<Arc<AppState>>, Json(v): Json<Value>
     }
     json_auth_ok(
         json!({ "ok": true, "user": auth.user }),
-        Some(cookie_header(SESSION_COOKIE, &token, SESSION_TTL_SECS, true)),
+        Some(cookie_header(
+            SESSION_COOKIE,
+            &token,
+            SESSION_TTL_SECS,
+            true,
+            cookies_secure(&headers),
+        )),
     )
 }
 
@@ -5429,7 +5497,13 @@ async fn api_auth_logout(State(state): State<Arc<AppState>>, headers: HeaderMap)
     }
     json_auth_ok(
         json!({ "ok": true }),
-        Some(cookie_header(SESSION_COOKIE, "", 0, true)),
+        Some(cookie_header(
+            SESSION_COOKIE,
+            "",
+            0,
+            true,
+            cookies_secure(&headers),
+        )),
     )
 }
 
@@ -8006,13 +8080,13 @@ const SVG_FAVICON: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0
 fn icon_client() -> &'static reqwest::Client {
     static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
     CLIENT.get_or_init(|| {
-        reqwest::Client::builder()
+        crate::fetch::secure_client_builder()
             .timeout(std::time::Duration::from_secs(5))
             .connect_timeout(std::time::Duration::from_secs(2))
-            .redirect(reqwest::redirect::Policy::limited(4))
+            .redirect(crate::fetch::safe_redirect_policy(4))
             .user_agent("Mozilla/5.0 (compatible; BegardBot/2.0)")
             .build()
-            .unwrap_or_else(|_| reqwest::Client::new())
+            .unwrap_or_else(|_| reqwest::Client::builder().build().unwrap_or_default())
     })
 }
 
@@ -8097,6 +8171,11 @@ fn resolve_icon_url(host: &str, href: &str) -> Option<String> {
 }
 
 async fn fetch_icon_at(client: &reqwest::Client, url: &str) -> Option<(Vec<u8>, String)> {
+    // Icon URLs come from untrusted page HTML (<link rel="icon">), so the
+    // initial URL must pass the same public-host policy as redirect hops.
+    if !crate::fetch::is_allowed_public_url_str(url) {
+        return None;
+    }
     let resp = client.get(url).send().await.ok()?;
     if !resp.status().is_success() {
         return None;
@@ -8183,7 +8262,7 @@ async fn domain_favicon(
     Path(domain): Path<String>,
 ) -> axum::response::Response {
     let domain = domain.trim().trim_start_matches('.').to_lowercase();
-    if !valid_domain(&domain) {
+    if !valid_domain(&domain) || crate::fetch::is_blocked_host(&domain) {
         return StatusCode::BAD_REQUEST.into_response();
     }
     if let Some((bytes, mime)) = state.favicons.read().await.get(&domain).cloned() {
@@ -8214,11 +8293,21 @@ async fn favicon_svg() -> axum::response::Response {
 
 async fn opensearch(headers: axum::http::HeaderMap) -> axum::response::Response {
     use axum::response::IntoResponse;
-    let host = headers
+    let raw_host = headers
         .get(axum::http::header::HOST)
         .and_then(|v| v.to_str().ok())
         .unwrap_or("127.0.0.1:5000")
-        .to_string();
+        .trim();
+    let host = if !raw_host.is_empty()
+        && raw_host.len() <= 255
+        && raw_host
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':' | '[' | ']'))
+    {
+        raw_host.to_string()
+    } else {
+        "127.0.0.1:5000".to_string()
+    };
     let xml = format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
 <OpenSearchDescription xmlns=\"http://a9.com/-/spec/opensearch/1.1/\">\n\
@@ -8260,7 +8349,22 @@ const WEB_DIST: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/web/dist");
 
 fn dist_file(name: &str) -> Option<Vec<u8>> {
     let clean = name.trim_start_matches('/');
-    if clean.is_empty() || clean.contains("..") {
+    if clean.is_empty()
+        || clean.contains("..")
+        || clean.contains('\\')
+        || clean.contains('\0')
+        || clean.starts_with('/')
+    {
+        return None;
+    }
+    let mut parts = 0usize;
+    for comp in std::path::Path::new(clean).components() {
+        if !matches!(comp, std::path::Component::Normal(_)) {
+            return None;
+        }
+        parts += 1;
+    }
+    if parts == 0 {
         return None;
     }
     let compile_path = format!("{WEB_DIST}/{clean}");
@@ -9185,6 +9289,50 @@ async fn account_page(State(state): State<Arc<AppState>>, headers: HeaderMap) ->
 
 /// Optional shared-secret gate for `/api/v1/admin/*` when
 /// `BEGARD_ADMIN_TOKEN` is set (header `X-Admin-Token` or `?token=`).
+/// Baseline browser hardening headers for every response. CSP allows the
+/// self-hosted SPA bundle, inline style attributes used by React, and
+/// same-origin data/font/image assets only.
+async fn security_headers_mw(req: Request, next: Next) -> Response {
+    let secure = cookies_secure(req.headers());
+    let mut res = next.run(req).await;
+    let h = res.headers_mut();
+    h.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
+    h.insert("x-frame-options", HeaderValue::from_static("DENY"));
+    h.insert(
+        "referrer-policy",
+        HeaderValue::from_static("strict-origin-when-cross-origin"),
+    );
+    h.insert(
+        "permissions-policy",
+        HeaderValue::from_static("camera=(), microphone=(), geolocation=(), payment=()"),
+    );
+    h.insert(
+        "content-security-policy",
+        HeaderValue::from_static(
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; worker-src 'self'",
+        ),
+    );
+    h.insert(
+        "cross-origin-opener-policy",
+        HeaderValue::from_static("same-origin"),
+    );
+    h.insert(
+        "cross-origin-resource-policy",
+        HeaderValue::from_static("same-origin"),
+    );
+    h.insert(
+        "x-permitted-cross-domain-policies",
+        HeaderValue::from_static("none"),
+    );
+    if secure {
+        h.insert(
+            "strict-transport-security",
+            HeaderValue::from_static("max-age=31536000; includeSubDomains"),
+        );
+    }
+    res
+}
+
 async fn admin_auth_mw(
     State(_state): State<Arc<AppState>>,
     req: Request,
@@ -9193,7 +9341,18 @@ async fn admin_auth_mw(
     let path = req.uri().path().to_string();
     let protected = path == "/admin"
         || path.starts_with("/admin/")
-        || path.starts_with("/api/v1/admin");
+        || path.starts_with("/api/v1/admin")
+        || matches!(
+            path.as_str(),
+            "/api/v1/reload"
+                | "/api/v1/auto-crawl"
+                | "/api/v1/crawl"
+                | "/api/v1/index-site"
+                | "/api/v1/frontier/retry"
+                | "/api/v1/sorter/run"
+                | "/api/v1/finder-helper/run"
+                | "/api/v1/lexicon/grow"
+        );
     if protected {
         let expected = crawl_admin::admin_password();
         let header_token = req
@@ -9820,7 +9979,16 @@ async fn api_admin_export(
     if format == "json" {
         return Json(json!({"ok": true, "total": total, "items": items})).into_response();
     }
-    let esc = |v: &str| format!("\"{}\"", v.replace('"', "\"\""));
+    // Quote CSV cells and neutralize spreadsheet formula prefixes so crawled
+    // titles/errors cannot execute as formulas when the export is opened.
+    let esc = |v: &str| {
+        let guarded = if v.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+            format!("'{v}")
+        } else {
+            v.to_string()
+        };
+        format!("\"{}\"", guarded.replace('"', "\"\""))
+    };
     let mut out = String::from("url,domain,status,depth,priority,attempts,source,updated_at,last_error\n");
     for r in items {
         out.push_str(&format!(
@@ -10033,6 +10201,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/fonts/Vazir.woff", get(font_vazir))
         .layer(middleware::from_fn_with_state(state.clone(), admin_auth_mw))
         .layer(middleware::from_fn_with_state(state.clone(), guest_identity_mw))
+        .layer(middleware::from_fn(security_headers_mw))
         .with_state(state)
 }
 
@@ -10058,6 +10227,31 @@ mod tests {
         assert!(urls[1].starts_with("https://example.org"));
         assert!(extract_suggested_urls("hello world no link").is_empty());
         assert!(extract_suggested_urls("http://127.0.0.1/admin").is_empty());
+        assert!(extract_suggested_urls("http://localhost./admin").is_empty());
+        assert!(extract_suggested_urls("http://user:pass@example.com/").is_empty());
+        assert!(extract_suggested_urls("file:///etc/passwd").is_empty());
+    }
+
+    #[test]
+    fn cookies_secure_tracks_https_forwarding() {
+        let mut h = HeaderMap::new();
+        assert!(!cookies_secure(&h));
+        h.insert("x-forwarded-proto", HeaderValue::from_static("https, http"));
+        assert!(cookies_secure(&h));
+        let mut h2 = HeaderMap::new();
+        h2.insert("forwarded", HeaderValue::from_static("for=1.2.3.4;proto=https"));
+        assert!(cookies_secure(&h2));
+        assert!(!cookie_header("s", "v", 10, true, false).contains("Secure"));
+        assert!(cookie_header("s", "v", 10, true, true).contains("Secure"));
+    }
+
+    #[test]
+    fn dist_file_rejects_path_traversal() {
+        assert!(dist_file("../Cargo.toml").is_none());
+        assert!(dist_file("fonts/../../Cargo.toml").is_none());
+        assert!(dist_file("/etc/passwd").is_none());
+        assert!(dist_file("fonts\\..\\app.js").is_none());
+        assert!(dist_file("").is_none());
     }
 
     #[test]
