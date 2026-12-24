@@ -16,6 +16,40 @@ Everything runs from a single Rust binary plus a static SPA bundle. No external 
 API, no Google API keys, no external database — the live corpus, frontier, learned
 lexicon and caches live in local files and SQLite.
 
+<p align="center">
+  <img src="docs/screenshots/v2-home.png" alt="Begard v2 Persian search homepage (RTL glass UI)" width="900">
+</p>
+
+---
+
+## v1 vs v2
+
+Begard **v1** was the original Python/Flask prototype (removed from the tree, still
+available in git history at commit `cfd287c`). Begard **v2** is a complete rewrite:
+a Rust/Axum core, SQLite WAL store, React 19 + TypeScript SPA, optional AI agents,
+Safe Search and a full crawl-management control plane.
+
+<p align="center">
+  <img src="docs/screenshots/v1.png" width="48%" alt="Begard v1 legacy Flask interface">
+  <img src="docs/screenshots/v2-results.png" width="48%" alt="Begard v2 Rust + React search results">
+</p>
+<p align="center"><sub>Left: legacy Begard v1 (Python/Flask) · Right: Begard v2 (Rust + Axum + React SPA)</sub></p>
+
+| Area | Begard v1 (legacy) | Begard v2 (current) |
+|------|--------------------|---------------------|
+| Backend | Python 3 + Flask app (`app.py`), Jinja templates | Rust 2021 + Axum async server, single release binary |
+| Frontend | 2 server-rendered HTML templates with vanilla JS/CSS | React 19 + TypeScript + Vite SPA, Persian-first RTL glass UI, light/dark themes, mobile layout |
+| Search & ranking | Basic indexed-page search | BM25F + semantic char n-grams, lexicon/synonyms, learned edges, operators (`site:`, exact phrase, `intitle:`, `filetype:`, `lang:`, dates), MMR diversity, sitelinks, query-intel facets |
+| Crawler | Script crawler reading `feeds/urls.txt` (`crawler.py`, `crawler_first.py`) | Role-split 500-worker adaptive wave crawler with robots.txt, sitemaps, feeds, trap/canonicalization filters and SQLite frontier |
+| Discovery & rescue | Manual URL lists | Keyless `ddgs` web discovery (no Google/paid API), 20–30 result external search, automatic rescue crawl up to 24 pages |
+| Storage | Basic SQLite database | SQLite WAL + `docs.json` mirror, HTTP cache, crawl queue/audit/suggestions, accounts/sessions, AI cache, threads/notebooks, live-feedback CSV |
+| AI | None | Optional grounded AI Overview/AI Mode (SSE streaming), AI result sorting with strict quality gate, sorter/finder-helper/result-sort agents — all off by default with deterministic fallbacks |
+| Safe Search | None | Deterministic multilingual classifier, `unsafe` tags in SQLite + `docs.json`, admin lock and user toggle, filtering across search/suggest/home/AI/fetch/sort/discovery |
+| Admin & operations | No admin UI; run scripts manually | Unlisted `/admin/crawl` panel (live controls, Safe Search lock, tri-state agent flags, queue/domains/audit), `begard-tui` ratatui console and `begard-bench` ladder CLI |
+| Security | Basic local Flask app | Constant-time admin auth (fail-closed), SSRF-safe DNS resolver + redirect policy, CSP/security headers, HttpOnly/SameSite/Secure cookies, traversal guards, TLS verification on by default |
+| Tests & CI | No test suite or CI | 225 Rust unit tests, GitHub Actions for Rust + SPA, 800-entry feature catalog |
+| Layout | `app.py`, `crawler.py`, `templates/`, `static/` at root | `src/` (Rust), `web/` (SPA), `seeds/`, `bench/`, `scripts/`, `docs/screenshots/` |
+
 ---
 
 ## Features
@@ -306,6 +340,7 @@ toggle/edit, `s` save controls, `r` reload.
 ├── SOUL.md                    # AI answer-agent charter (embedded in the binary)
 ├── FEATURES.md                # 800-feature catalog
 ├── .env.example               # annotated configuration
+├── docs/screenshots/          # v1/v2 UI screenshots used in this README
 ├── src/                       # Rust core (server, index, crawler, store, AI, ...)
 │   └── bin/                   # begard-tui, begard-bench
 ├── web/                       # React 19 + TypeScript + Vite SPA
@@ -475,7 +510,7 @@ npm run build    # tsc --noEmit && vite build → dist/
 ```bash
 scripts/build.sh                                              # SPA + release binaries
 
-# Rust unit tests (221 tests: tokenizer, ranking, operators, crawler/policy,
+# Rust unit tests (225 tests: tokenizer, ranking, operators, crawler/policy,
 # Safe Search, AI sort, store, admin controls, config, features, ...)
 cargo test --manifest-path Cargo.toml
 cargo check --all-targets --manifest-path Cargo.toml

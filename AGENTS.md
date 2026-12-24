@@ -41,7 +41,7 @@ endpoints or tests.
 cd web && npm run build
 
 # Rust
-cargo test --lib --manifest-path Cargo.toml     # currently 221 tests
+cargo test --lib --manifest-path Cargo.toml     # currently 225 tests
 cargo check --all-targets --manifest-path Cargo.toml
 cargo build --release --manifest-path Cargo.toml
 
