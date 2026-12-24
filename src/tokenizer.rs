@@ -69,7 +69,11 @@ pub fn stem(token: &str) -> String {
             }
         }
     }
-    if t.chars().count() >= 6 && t.ends_with('ت') && t.ends_with("تر") {
+    if t.chars().count() >= 6
+        && t.ends_with("تر")
+        && !t.ends_with("متر")
+        && !t.ends_with("لیتر")
+    {
         let stripped = &t[..t.len() - "تر".len()];
         if stripped.chars().count() >= 3 {
             return stripped.to_string();
@@ -130,12 +134,13 @@ fn push_plain_tokens(s: &str, out: &mut Vec<String>) {
 /// Stopwords for long natural-language queries (fa/ar/en). Applied at query
 /// time only, and only when the query is long — short queries keep every token.
 pub fn is_stopword(token: &str) -> bool {
+    let t: String = token.chars().filter(|&c| c != '\u{200C}').collect();
     matches!(
-        token,
+        t.as_str(),
         // Persian question/function words (post-folding, post-stem forms)
-        "چیست" | "چگونه" | "چطور" | "چطوری" | "چرا" | "آیا" | "چه" | "کی" | "کجا" | "کدام" | "چه‌چیز"
+        "چیست" | "چگونه" | "چطور" | "چطوری" | "چرا" | "آیا" | "چه" | "کی" | "کجا" | "کدام" | "چهچیز"
         | "یاد" | "بگیرم" | "بگیری" | "بیاموزم" | "کنم" | "بده" | "بگو" | "چیه"
-        | "می‌شود" | "است" | "هست" | "داریم" | "دار" | "ما" | "من" | "تو" | "را" | "به" | "از"
+        | "می" | "شود" | "میشود" | "است" | "هست" | "داریم" | "دار" | "ما" | "من" | "تو" | "را" | "به" | "از"
         | "در" | "که" | "این" | "آن" | "با" | "بر" | "برای" | "تا" | "هم" | "نیز"
         // English
         | "what" | "how" | "why" | "when" | "where" | "which" | "who" | "is" | "are"
@@ -253,5 +258,21 @@ mod tests {
     #[test]
     fn latin_lowercase_and_punct() {
         assert_eq!(tokenize("Hello, Rust!"), vec!["hello", "rust"]);
+    }
+
+    #[test]
+    fn persian_comparative_suffix_and_units() {
+        assert_eq!(tokenize("بزرگتر"), vec!["بزرگ"]);
+        assert_eq!(tokenize("سریعتر"), vec!["سریع"]);
+        assert_eq!(tokenize("کیلومتر"), vec!["کیلومتر"]);
+        assert_eq!(tokenize("میلیلیتر"), vec!["میلیلیتر"]);
+    }
+
+    #[test]
+    fn zwnj_stopwords_match_split_and_joined_forms() {
+        assert!(is_stopword("می‌شود"));
+        assert!(is_stopword("میشود"));
+        assert!(is_stopword("شود"));
+        assert!(is_stopword("چه‌چیز"));
     }
 }

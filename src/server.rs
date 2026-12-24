@@ -224,6 +224,8 @@ pub struct AppState {
     pub agents: Arc<agents::AgentRegistry>,
     /// Short-lived cache for the expensive homepage aggregate (docs scan).
     home_cache: std::sync::Mutex<Option<(std::time::Instant, serde_json::Value)>>,
+    site_toggle_token: Option<String>,
+    site_disabled: AtomicBool,
 }
 
 impl AppState {
@@ -334,6 +336,11 @@ impl AppState {
             result_agent_config,
             agents: Arc::new(agents::AgentRegistry::default()),
             home_cache: std::sync::Mutex::new(None),
+            site_toggle_token: {
+                let t = config::env_string("BEGARD_DISABLE_TOKEN", "");
+                (!t.is_empty()).then_some(t)
+            },
+            site_disabled: AtomicBool::new(false),
         }
     }
 
@@ -9419,8 +9426,52 @@ async fn account_page(State(state): State<Arc<AppState>>, headers: HeaderMap) ->
 // Crawl management admin API (`/api/v1/admin/crawl/*`)
 // ---------------------------------------------------------------------------
 
-/// Optional shared-secret gate for `/api/v1/admin/*` when
-/// `BEGARD_ADMIN_TOKEN` is set (header `X-Admin-Token` or `?token=`).
+const SITE_TOGGLE_HEADER: &str = "x-begard-disable";
+
+fn apply_site_toggle(
+    disabled: &AtomicBool,
+    provided: Option<&str>,
+    expected: Option<&str>,
+) -> Option<bool> {
+    let expected = expected?;
+    let token = provided?;
+    if !crawl_admin::secret_eq(token, expected) {
+        return None;
+    }
+    let next = !disabled.load(Ordering::Acquire);
+    disabled.store(next, Ordering::Release);
+    Some(next)
+}
+
+fn unavailable_page() -> Response {
+    let html = r#"<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>بگرد</title><style>html,body{margin:0;height:100%}body{background:#F7F5EA;color:#0B3D2E;font-family:Vazirmatn,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}main{max-width:520px;text-align:center;line-height:1.9}h1{font-size:1.4rem;margin:0 0 12px}p{margin:0;color:#3d5d52}hr{border:0;border-top:1px solid #d6d2be;margin:24px 0}small{color:#6b7f76}</style></head><body><main><h1>بگرد موقتاً در دسترس نیست</h1><p>سرویس در حال حاضر پاسخگو نیست. لطفاً کمی بعد دوباره تلاش کنید.</p><hr><small dir="ltr">Begard is temporarily unavailable. Please try again shortly.</small></main></body></html>"#;
+    Response::builder()
+        .status(StatusCode::SERVICE_UNAVAILABLE)
+        .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
+        .header(header::CACHE_CONTROL, "no-store")
+        .header(header::RETRY_AFTER, "60")
+        .body(Body::from(html))
+        .unwrap_or_else(|_| StatusCode::SERVICE_UNAVAILABLE.into_response())
+}
+
+async fn site_toggle_mw(
+    State(state): State<Arc<AppState>>,
+    req: Request,
+    next: Next,
+) -> Response {
+    let expected = state.site_toggle_token.as_deref();
+    let provided = req
+        .headers()
+        .get(SITE_TOGGLE_HEADER)
+        .and_then(|v| v.to_str().ok());
+    match apply_site_toggle(&state.site_disabled, provided, expected) {
+        Some(true) => unavailable_page(),
+        Some(false) => next.run(req).await,
+        None if state.site_disabled.load(Ordering::Acquire) => unavailable_page(),
+        None => next.run(req).await,
+    }
+}
+
 /// Baseline browser hardening headers for every response. CSP allows the
 /// self-hosted SPA bundle, inline style attributes used by React, and
 /// same-origin data/font/image assets only.
@@ -9465,6 +9516,8 @@ async fn security_headers_mw(req: Request, next: Next) -> Response {
     res
 }
 
+/// Optional shared-secret gate for `/api/v1/admin/*` when
+/// `BEGARD_ADMIN_TOKEN` is set (header `X-Admin-Token` or `?token=`).
 async fn admin_auth_mw(
     State(_state): State<Arc<AppState>>,
     req: Request,
@@ -10334,6 +10387,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/fonts/Vazir.woff", get(font_vazir))
         .layer(middleware::from_fn_with_state(state.clone(), admin_auth_mw))
         .layer(middleware::from_fn_with_state(state.clone(), guest_identity_mw))
+        .layer(middleware::from_fn_with_state(state.clone(), site_toggle_mw))
         .layer(middleware::from_fn(security_headers_mw))
         .with_state(state)
 }
@@ -10545,5 +10599,26 @@ mod tests {
         assert_eq!(resp2.0["control"]["search_agent"], serde_json::Value::Null);
         assert_eq!(resp2.0["control"]["safe_search_forced"], true);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+    #[test]
+    fn toggle_state_flips_on_matching_secret() {
+        let flag = AtomicBool::new(false);
+        assert_eq!(apply_site_toggle(&flag, Some("wrong"), Some("s3cr3t")), None);
+        assert!(!flag.load(Ordering::Acquire));
+        assert_eq!(apply_site_toggle(&flag, Some("s3cr3t"), Some("s3cr3t")), Some(true));
+        assert!(flag.load(Ordering::Acquire));
+        assert_eq!(apply_site_toggle(&flag, None, Some("s3cr3t")), None);
+        assert!(flag.load(Ordering::Acquire));
+        assert_eq!(apply_site_toggle(&flag, Some("s3cr3t"), Some("s3cr3t")), Some(false));
+        assert!(!flag.load(Ordering::Acquire));
+        assert_eq!(apply_site_toggle(&flag, Some("s3cr3t"), None), None);
+        assert!(!flag.load(Ordering::Acquire));
+    }
+
+    #[test]
+    fn unavailable_response_keeps_app_appearance() {
+        let resp = unavailable_page();
+        assert_eq!(resp.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(resp.headers().get(header::CACHE_CONTROL).unwrap(), "no-store");
     }
 }
