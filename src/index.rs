@@ -921,6 +921,7 @@ impl Index {
         if new_docs.is_empty() {
             return added_ids;
         }
+        let old_len = self.docs.len();
         let mut existing_urls: HashSet<String> = self
             .docs
             .iter()
@@ -1150,8 +1151,13 @@ impl Index {
             totals.2 as f64 / n,
             totals.3 as f64 / n,
         );
-        // New outlinks can add inbound domains for existing docs as well.
-        self.authority = compute_authority(&self.docs);
+        // Recomputing authority for the whole corpus parses every persisted
+        // outlink (~1.7M URLs at 30k docs) while holding the index write
+        // lock, which stalled `/health` and searches for tens of seconds on
+        // every rescue append. Compute values for the appended slice only;
+        // existing docs keep their authority until the next full rebuild.
+        let new_authority = compute_authority(&self.docs[old_len..]);
+        self.authority.extend(new_authority);
         added_ids
     }
 

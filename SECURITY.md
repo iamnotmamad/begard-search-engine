@@ -41,7 +41,9 @@ and disclosure with you.
   refuse local/private/link-local/loopback/reserved hosts (SSRF guard in
   `src/fetch.rs` / crawler filters). Hostnames are resolved through an SSRF-safe DNS
   resolver and every redirect hop is re-validated; embedded credentials and non-http(s)
-  schemes are rejected. Crawler TLS certificate verification is ON by default; only
+  schemes are rejected. The `198.18.0.0/15` fake-IP DNS pool used by local VPN/proxy
+  clients is allowed for outbound hostnames, while the local VPN gateway/DNS
+  `198.18.0.0/30` stays blocked. Crawler TLS certificate verification is ON by default; only
   set `BEGARD_CRAWLER_ALLOW_INVALID_CERTS=1` deliberately. Do not disable these guards.
 - **LLM endpoints**: keep API keys in `.env` or environment variables, never in
   committed files. Model responses are treated as untrusted JSON; the sorter/agent

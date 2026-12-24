@@ -60,6 +60,24 @@ fn trim_allocator() {
 #[cfg(not(target_env = "gnu"))]
 fn trim_allocator() {}
 
+/// Run CPU-heavy synchronous work without occupying a Tokio worker that
+/// serves HTTP requests. On the production multi-thread runtime this hands
+/// the worker's tasks to a replacement thread (`block_in_place`); under
+/// single-threaded test runtimes it simply runs inline.
+fn block_cpu<F, R>(f: F) -> R
+where
+    F: FnOnce() -> R,
+{
+    let multi = tokio::runtime::Handle::try_current()
+        .map(|h| h.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread)
+        .unwrap_or(false);
+    if multi {
+        tokio::task::block_in_place(f)
+    } else {
+        f()
+    }
+}
+
 /// Background auto-crawl telemetry (also exposed via `/api/v1/crawler`).
 #[derive(Debug, Clone, Serialize, Default)]
 pub struct AutoCrawlStatus {
@@ -526,24 +544,52 @@ pub fn load_docs(dir: &PathBuf) -> Vec<Doc> {
     }
 }
 
+/// Acquire the live index write lock without parking in the fair async
+/// writer queue. Tokio's `RwLock` is write-preferring: an awaiting writer
+/// makes every new reader (including `/health` and searches) wait behind
+/// long-lived read guards such as the sorter's topic rebuild. Polling
+/// `try_write` avoids that head-of-line blocking.
+async fn write_index(state: &AppState) -> tokio::sync::RwLockWriteGuard<'_, Index> {
+    loop {
+        match state.index.try_write() {
+            Ok(guard) => return guard,
+            Err(_) => tokio::time::sleep(Duration::from_millis(2)).await,
+        }
+    }
+}
+
+/// Replace the live index and drop the old snapshot outside the write lock.
+/// Deallocating a 30k-doc index can take seconds; doing it while holding the
+/// write lock stalled `/health` and search readers on every rebuild.
+async fn replace_index(state: &AppState, new_index: Index) {
+    let old = {
+        let mut idx = write_index(state).await;
+        std::mem::replace(&mut *idx, new_index)
+    };
+    // Deallocation is CPU-heavy too; let the runtime hand this worker's HTTP
+    // tasks to a replacement thread while the old snapshot is freed.
+    block_cpu(|| drop(old));
+}
+
 /// Force-read the corpus file and swap the in-memory index. `Err` leaves the
 /// current index untouched (e.g. file missing or invalid JSON mid-write).
 async fn swap_from_disk(state: &AppState) -> Result<usize, String> {
     let _persist = state.persist_lock.lock().await;
-    let text = std::fs::read_to_string(docs_path(&state.data_dir))
-        .map_err(|e| format!("cannot read docs.json: {e}"))?;
-    let docs: Vec<Doc> =
-        serde_json::from_str(&text).map_err(|e| format!("invalid docs.json: {e}"))?;
-    let n = docs.len();
-    let new_index = Index::from_docs(docs);
-    {
+    let new_index = block_cpu(|| -> Result<Index, String> {
+        let text = std::fs::read_to_string(docs_path(&state.data_dir))
+            .map_err(|e| format!("cannot read docs.json: {e}"))?;
+        let docs: Vec<Doc> =
+            serde_json::from_str(&text).map_err(|e| format!("invalid docs.json: {e}"))?;
+        Ok(Index::from_docs(docs))
+    })?;
+    let n = new_index.len();
+    block_cpu(|| {
         if let Ok(mut store) = state.store.lock() {
             let _ = store.sync_docs(new_index.docs());
             let _ = store.save_model(new_index.learned_model());
         }
-        let mut idx = state.index.write().await;
-        *idx = new_index;
-    }
+    });
+    replace_index(state, new_index).await;
     if let Ok(mut seen) = state.last_seen.lock() {
         *seen = file_stamp(&state.data_dir);
     }
@@ -692,14 +738,16 @@ fn flush_discovered_rows(
     let take = rows.len().min(remaining);
     let mut batch: Vec<_> = rows.drain(..take).collect();
     *inserted += take;
-    if let Ok(mut store) = state.store.lock() {
-        let pending_now = store.queue_counts().pending;
-        if pending_now < frontier_cap {
-            let budget = (frontier_cap - pending_now).min(batch.len());
-            batch.truncate(budget);
-            let _ = store.queue_enqueue_many(&batch);
+    block_cpu(|| {
+        if let Ok(mut store) = state.store.lock() {
+            let pending_now = store.queue_counts().pending;
+            if pending_now < frontier_cap {
+                let budget = (frontier_cap - pending_now).min(batch.len());
+                batch.truncate(budget);
+                let _ = store.queue_enqueue_many(&batch);
+            }
         }
-    }
+    });
 }
 
 pub async fn auto_crawl_tick(state: &Arc<AppState>, max_docs: usize) -> AutoCrawlReport {
@@ -822,15 +870,22 @@ async fn auto_crawl_tick_inner(
     let mut seed_rows: Vec<(String, String, f64)> = Vec::new();
     if !skip_seeding {
         let idx = state.index.read().await;
-        let docs = idx.docs();
-        cand_hosts = crawler::candidate_hosts(docs);
-        page_candidates = crawler::internal_page_candidates(docs, 2000);
-        known_domains_set = docs.iter().map(|d| clean_domain(&d.domain)).collect();
-        fa_domains = docs
-            .iter()
-            .filter(|d| d.lang == "fa")
-            .map(|d| clean_domain(&d.domain))
-            .collect();
+        let (ch, pc, kd, fa) = block_cpu(|| {
+            let docs = idx.docs();
+            (
+                crawler::candidate_hosts(docs),
+                crawler::internal_page_candidates(docs, 2000),
+                docs.iter().map(|d| clean_domain(&d.domain)).collect(),
+                docs.iter()
+                    .filter(|d| d.lang == "fa")
+                    .map(|d| clean_domain(&d.domain))
+                    .collect(),
+            )
+        });
+        cand_hosts = ch;
+        page_candidates = pc;
+        known_domains_set = kd;
+        fa_domains = fa;
         drop(idx);
 
         // Seed-file refill: load the Persian site seed list whenever the
@@ -881,149 +936,164 @@ async fn auto_crawl_tick_inner(
     }
 
     if !skip_seeding {
-        if let Ok(store) = state.store.lock() {
-            // Demand-driven seeding: read under-served recent queries and
-            // boost frontier candidates whose URL matches those gap terms.
-            let gap_q = store.gap_queries(40);
-            let gaps = crawler::gap_terms(&gap_q, 48);
-            let domain_stats = store.domain_stats_all();
-            let stale_domains = store.stale_domains(6);
-            let mut candidates: Vec<(String, usize, usize, String, f64)> = cand_hosts
-                .into_iter()
-                .filter_map(|(host, pl, tl, home)| {
-                    let dom = clean_domain(&host);
-                    let demand = crawler::demand_boost(&home, &gaps)
-                        + crawler::demand_boost(&host, &gaps) * 0.5;
-                    if crawler::skip_stale_seed(&dom, &stale_domains, demand) {
-                        return None;
-                    }
-                    let prod = domain_stats
-                        .get(&dom)
-                        .map(|s| crawler::productivity_boost(s.productivity))
-                        .unwrap_or(0.0);
-                    Some((host, pl, tl, home, demand + prod))
-                })
-                .collect();
-            candidates.sort_by(|a, b| {
-                b.4.partial_cmp(&a.4)
-                    .unwrap_or(std::cmp::Ordering::Equal)
-                    .then_with(|| b.1.cmp(&a.1))
-                    .then_with(|| b.2.cmp(&a.2))
-                    .then_with(|| a.0.cmp(&b.0))
-            });
-            for (url, dom, priority) in page_candidates.iter_mut() {
-                let d = clean_domain(dom);
-                let demand = crawler::demand_boost(url, &gaps);
-                *priority += demand;
-                if fa_domains.contains(&d) {
-                    *priority += 800.0;
-                } else if d.ends_with(".ir") {
-                    *priority += 500.0;
+        // Demand-driven seeding: read the small inputs under a short lock,
+        // then compute candidates/priorities outside the SQLite mutex and
+        // insert the final batches transactionally. Doing thousands of
+        // individual queue/seen writes while holding the mutex stalled
+        // `/health` (via `store.lock()`) for tens of seconds every tick.
+        let (gap_q, domain_stats, stale_domains) = state
+            .store
+            .lock()
+            .map(|store| {
+                (
+                    store.gap_queries(40),
+                    store.domain_stats_all(),
+                    store.stale_domains(6),
+                )
+            })
+            .unwrap_or_default();
+        let gaps = crawler::gap_terms(&gap_q, 48);
+        let mut candidates: Vec<(String, usize, usize, String, f64)> = cand_hosts
+            .into_iter()
+            .filter_map(|(host, pl, tl, home)| {
+                let dom = clean_domain(&host);
+                let demand = crawler::demand_boost(&home, &gaps)
+                    + crawler::demand_boost(&host, &gaps) * 0.5;
+                if crawler::skip_stale_seed(&dom, &stale_domains, demand) {
+                    return None;
                 }
-                if let Some(st) = domain_stats.get(&d) {
-                    *priority += crawler::productivity_boost(st.productivity) * 0.6;
-                }
+                let prod = domain_stats
+                    .get(&dom)
+                    .map(|s| crawler::productivity_boost(s.productivity))
+                    .unwrap_or(0.0);
+                Some((host, pl, tl, home, demand + prod))
+            })
+            .collect();
+        candidates.sort_by(|a, b| {
+            b.4.partial_cmp(&a.4)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| b.1.cmp(&a.1))
+                .then_with(|| b.2.cmp(&a.2))
+                .then_with(|| a.0.cmp(&b.0))
+        });
+        for (url, dom, priority) in page_candidates.iter_mut() {
+            let d = clean_domain(dom);
+            let demand = crawler::demand_boost(url, &gaps);
+            *priority += demand;
+            if fa_domains.contains(&d) {
+                *priority += 800.0;
+            } else if d.ends_with(".ir") {
+                *priority += 500.0;
             }
-            page_candidates.retain(|(url, dom, _)| {
-                let demand = crawler::demand_boost(url, &gaps);
-                !crawler::skip_stale_seed(&clean_domain(dom), &stale_domains, demand)
-            });
-            page_candidates.sort_by(|a, b| {
-                b.2.partial_cmp(&a.2)
-                    .unwrap_or(std::cmp::Ordering::Equal)
-                    .then_with(|| a.0.cmp(&b.0))
-            });
-            let page_candidates = crawler::round_robin_by_domain(page_candidates, 8, 2000);
-            for (host, pages_linking, total_links, homepage, demand) in
-                candidates.into_iter().take(new_site_quota.max(1))
-            {
-                let mut priority = (pages_linking as f64) * 100.0 + (total_links as f64) + demand;
-                if clean_domain(&host).ends_with(".ir") {
-                    priority += 10_000.0;
-                }
-                if store
-                    .queue_enqueue(&homepage, &host, 0, priority, "outlink")
-                    .unwrap_or(false)
-                {
-                    store.seen_mark(&homepage, &host);
-                    seeded_queue += 1;
-                }
-            }
-            let (mut main_taken, mut misc_taken) = (0usize, 0usize);
-            for (url, dom, priority) in page_candidates {
-                let role = crawler::classify_role(&url, "page");
-                let allow = match role {
-                    crawler::CrawlRole::MainSection => main_taken < main_quota,
-                    crawler::CrawlRole::MiscPage => misc_taken < misc_quota,
-                    crawler::CrawlRole::NewSite => false,
-                };
-                if !allow {
-                    continue;
-                }
-                if store
-                    .queue_enqueue(&url, &dom, 1, priority, "page")
-                    .unwrap_or(false)
-                {
-                    store.seen_mark(&url, &dom);
-                    seeded_pages += 1;
-                    match role {
-                        crawler::CrawlRole::MainSection => main_taken += 1,
-                        crawler::CrawlRole::MiscPage => misc_taken += 1,
-                        _ => {}
-                    }
-                }
+            if let Some(st) = domain_stats.get(&d) {
+                *priority += crawler::productivity_boost(st.productivity) * 0.6;
             }
         }
+        page_candidates.retain(|(url, dom, _)| {
+            let demand = crawler::demand_boost(url, &gaps);
+            !crawler::skip_stale_seed(&clean_domain(dom), &stale_domains, demand)
+        });
+        page_candidates.sort_by(|a, b| {
+            b.2.partial_cmp(&a.2)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| a.0.cmp(&b.0))
+        });
+        let page_candidates = crawler::round_robin_by_domain(page_candidates, 8, 2000);
+        let mut new_rows: Vec<(String, String, i64, f64, String)> = Vec::new();
+        for (host, pages_linking, total_links, homepage, demand) in
+            candidates.into_iter().take(new_site_quota.max(1))
+        {
+            let mut priority = (pages_linking as f64) * 100.0 + (total_links as f64) + demand;
+            if clean_domain(&host).ends_with(".ir") {
+                priority += 10_000.0;
+            }
+            new_rows.push((homepage, host, 0, priority, "outlink".to_string()));
+        }
+        let mut page_rows: Vec<(String, String, i64, f64, String)> = Vec::new();
+        let (mut main_taken, mut misc_taken) = (0usize, 0usize);
+        for (url, dom, priority) in page_candidates {
+            let role = crawler::classify_role(&url, "page");
+            let allow = match role {
+                crawler::CrawlRole::MainSection => main_taken < main_quota,
+                crawler::CrawlRole::MiscPage => misc_taken < misc_quota,
+                crawler::CrawlRole::NewSite => false,
+            };
+            if !allow {
+                continue;
+            }
+            page_rows.push((url, dom, 1, priority, "page".to_string()));
+            match role {
+                crawler::CrawlRole::MainSection => main_taken += 1,
+                crawler::CrawlRole::MiscPage => misc_taken += 1,
+                _ => {}
+            }
+        }
+        block_cpu(|| {
+            if let Ok(mut store) = state.store.lock() {
+                seeded_queue += store
+                    .queue_enqueue_many_with_seen(&new_rows)
+                    .unwrap_or(0);
+                seeded_pages += store
+                    .queue_enqueue_many_with_seen(&page_rows)
+                    .unwrap_or(0);
+            }
+        });
     }
 
     // 1b) Recrawl rotation (always active, even while the frontier is full):
     //     prefer pages whose adaptive HTTP-cache schedule is due; otherwise
     //     rotate through the corpus with the persisted cursor.
     if control.recrawl_enabled {
-        let (due, cursor) = state
-            .store
-            .lock()
-            .map(|st| {
-                (
-                    st.http_due_recrawls(32),
-                    st.meta_get("recrawl_cursor")
-                        .and_then(|v| v.parse::<usize>().ok())
-                        .unwrap_or(0),
-                )
-            })
-            .unwrap_or_default();
+        let (due, cursor) = block_cpu(|| {
+            state
+                .store
+                .lock()
+                .map(|st| {
+                    (
+                        st.http_due_recrawls(32),
+                        st.meta_get("recrawl_cursor")
+                            .and_then(|v| v.parse::<usize>().ok())
+                            .unwrap_or(0),
+                    )
+                })
+                .unwrap_or_default()
+        });
         let mut pick: Option<(String, String)> = None;
         let mut next_cursor: Option<usize> = None;
         {
             let idx = state.index.read().await;
-            let docs = idx.docs();
-            if !docs.is_empty() {
-                for u in &due {
-                    if let Some(d) = docs.iter().find(|d| {
-                        crawler::canonicalize_url(&d.url).as_deref() == Some(u.as_str())
-                            || &d.url == u
-                    }) {
+            block_cpu(|| {
+                let docs = idx.docs();
+                if !docs.is_empty() {
+                    for u in &due {
+                        if let Some(d) = docs.iter().find(|d| {
+                            crawler::canonicalize_url(&d.url).as_deref() == Some(u.as_str())
+                                || &d.url == u
+                        }) {
+                            pick = Some((d.url.clone(), clean_domain(&d.domain)));
+                            break;
+                        }
+                    }
+                    if pick.is_none() {
+                        let pos = cursor % docs.len();
+                        let d = &docs[pos];
                         pick = Some((d.url.clone(), clean_domain(&d.domain)));
-                        break;
+                        next_cursor = Some((pos + 1) % docs.len());
                     }
                 }
-                if pick.is_none() {
-                    let pos = cursor % docs.len();
-                    let d = &docs[pos];
-                    pick = Some((d.url.clone(), clean_domain(&d.domain)));
-                    next_cursor = Some((pos + 1) % docs.len());
-                }
-            }
+            });
         }
         if let Some((url, dom)) = pick {
             if let Some(canon) = crawler::canonicalize_url(&url) {
-                if let Ok(store) = state.store.lock() {
-                    let priority = if next_cursor.is_some() { 1.0 } else { 1.5 };
-                    let _ = store.queue_requeue(&canon, &dom, 2, priority, "recrawl");
-                    if let Some(nc) = next_cursor {
-                        store.meta_set("recrawl_cursor", &nc.to_string());
+                block_cpu(|| {
+                    if let Ok(store) = state.store.lock() {
+                        let priority = if next_cursor.is_some() { 1.0 } else { 1.5 };
+                        let _ = store.queue_requeue(&canon, &dom, 2, priority, "recrawl");
+                        if let Some(nc) = next_cursor {
+                            store.meta_set("recrawl_cursor", &nc.to_string());
+                        }
                     }
-                }
+                });
             }
         }
     }
@@ -1134,7 +1204,7 @@ async fn auto_crawl_tick_inner(
     // Clone the corpus only when there is actually fetched work to merge.
     let mut docs: Vec<Doc> = {
         let idx = state.index.read().await;
-        idx.docs().to_vec()
+        block_cpu(|| idx.docs().to_vec())
     };
     let next_id = docs.iter().map(|d| d.id + 1).max().unwrap_or(0);
     let mut added_docs_count = 0usize;
@@ -1428,19 +1498,21 @@ async fn auto_crawl_tick_inner(
                             discovered_rows.push((home, host, 0, pr, "outlink".to_string()));
                         }
                     }
-                    if let Ok(store) = state.store.lock() {
-                        let _ = store.queue_finish_error(
-                            &item.url,
-                            success,
-                            if success { "" } else { &fail_reason },
-                        );
-                        if item.source != "recrawl" {
-                            let _ = store.domain_stat_record(
-                                &clean_domain(&item.domain),
-                                if success { 1 } else { 0 },
+                    block_cpu(|| {
+                        if let Ok(store) = state.store.lock() {
+                            let _ = store.queue_finish_error(
+                                &item.url,
+                                success,
+                                if success { "" } else { &fail_reason },
                             );
+                            if item.source != "recrawl" {
+                                let _ = store.domain_stat_record(
+                                    &clean_domain(&item.domain),
+                                    if success { 1 } else { 0 },
+                                );
+                            }
                         }
-                    }
+                    });
                 }
                 Ok((item, Err(err))) => {
                     failed += 1;
@@ -1452,12 +1524,14 @@ async fn auto_crawl_tick_inner(
                         shown_fail += 1;
                         eprintln!("crawl-fail {}: {}", item.url, err);
                     }
-                    if let Ok(store) = state.store.lock() {
-                        let _ = store.queue_finish_error(&item.url, false, &err);
-                        if item.source != "recrawl" {
-                            let _ = store.domain_stat_record(&clean_domain(&item.domain), 0);
+                    block_cpu(|| {
+                        if let Ok(store) = state.store.lock() {
+                            let _ = store.queue_finish_error(&item.url, false, &err);
+                            if item.source != "recrawl" {
+                                let _ = store.domain_stat_record(&clean_domain(&item.domain), 0);
+                            }
                         }
-                    }
+                    });
                 }
                 Err(_) => failed += 1,
             }
@@ -1506,17 +1580,17 @@ async fn auto_crawl_tick_inner(
 
     // 3) Index + persist (rebuild also re-learns vocabulary/edges).
     if dirty {
-        // Full rebuild runs outside `persist_lock` so a slow learn pass does
-        // not block interactive search-rescue writes; only the persistence
-        // phase is serialized below.
-        let mut new_index = Index::from_docs(docs);
+        // Full rebuild runs outside `persist_lock` and off the Tokio worker
+        // pool: indexing 30k docs is CPU-bound and must not freeze HTTP
+        // handlers (including `/health`) while it runs.
+        let mut new_index = block_cpu(|| Index::from_docs(docs));
         let _persist = state.persist_lock.lock().await;
         // Pick up any documents appended to the live index while this tick's
         // rebuild was running (e.g. AI-sort relevance rescue) so they are
         // never overwritten by this older snapshot.
         let extra_docs = {
             let idx = state.index.read().await;
-            search_rescue::missing_docs(new_index.docs(), idx.docs())
+            block_cpu(|| search_rescue::missing_docs(new_index.docs(), idx.docs()))
         };
         let extra_added: Vec<Doc> = if extra_docs.is_empty() {
             Vec::new()
@@ -1527,31 +1601,32 @@ async fn auto_crawl_tick_inner(
         };
         // Compact single-line docs.json + incremental SQLite upsert of only
         // the changed documents.
-        if let Err(e) = write_docs_json(&state.data_dir, new_index.docs()) {
+        if let Err(e) = block_cpu(|| write_docs_json(&state.data_dir, new_index.docs())) {
             eprintln!("auto-crawl: save failed: {e}");
         }
-        let mut changed_docs: Vec<Doc> = new_index
-            .docs()
-            .iter()
-            .filter(|d| {
-                changed_urls.contains(
-                    &crawler::canonicalize_url(&d.url).unwrap_or_else(|| d.url.clone()),
-                )
-            })
-            .cloned()
-            .collect();
+        let mut changed_docs: Vec<Doc> = block_cpu(|| {
+            new_index
+                .docs()
+                .iter()
+                .filter(|d| {
+                    changed_urls.contains(
+                        &crawler::canonicalize_url(&d.url).unwrap_or_else(|| d.url.clone()),
+                    )
+                })
+                .cloned()
+                .collect()
+        });
         changed_docs.extend(extra_added);
         {
-            if let Ok(mut store) = state.store.lock() {
-                let _ = store.upsert_docs(&changed_docs);
-                let _ = store.save_model(new_index.learned_model());
-                store.wal_checkpoint();
-            }
-            {
-                let mut idx = state.index.write().await;
-                *idx = new_index;
-            }
-            trim_allocator();
+            block_cpu(|| {
+                if let Ok(mut store) = state.store.lock() {
+                    let _ = store.upsert_docs(&changed_docs);
+                    let _ = store.save_model(new_index.learned_model());
+                    store.wal_checkpoint();
+                }
+            });
+            replace_index(state, new_index).await;
+            let _ = tokio::task::spawn_blocking(trim_allocator).await;
         }
         if let Ok(mut seen) = state.last_seen.lock() {
             *seen = file_stamp(&state.data_dir);
@@ -1896,18 +1971,20 @@ pub async fn sorter_tick(
     let batch = batch.clamp(1, 32);
     let (lexicon_snapshot, learned_candidates, docs_for_titles) = {
         let idx = state.index.read().await;
-        let lex = idx.lexicon().clone();
-        let words = match &explicit_words {
-            Some(w) if !w.is_empty() => w.clone(),
-            _ => lex.unknown_terms(idx.learned_model(), Some(idx.docs()), batch),
-        };
-        // Minimal clones needed after dropping the read lock.
-        let docs_for_titles: Vec<(String, String, String)> = idx
-            .docs()
-            .iter()
-            .map(|d| (d.domain.clone(), d.url.clone(), d.title.clone()))
-            .collect();
-        (lex.clone(), words, docs_for_titles)
+        block_cpu(|| {
+            let lex = idx.lexicon().clone();
+            let words = match &explicit_words {
+                Some(w) if !w.is_empty() => w.clone(),
+                _ => lex.unknown_terms(idx.learned_model(), Some(idx.docs()), batch),
+            };
+            // Minimal clones needed after dropping the read lock.
+            let docs_for_titles: Vec<(String, String, String)> = idx
+                .docs()
+                .iter()
+                .map(|d| (d.domain.clone(), d.url.clone(), d.title.clone()))
+                .collect();
+            (lex.clone(), words, docs_for_titles)
+        })
     };
     let mut lexicon = lexicon_snapshot;
     let client = reqwest::Client::builder()
@@ -1932,17 +2009,15 @@ pub async fn sorter_tick(
         .grow_words_cycle(&mut lexicon, &learned_candidates, &client)
         .await;
     let save_err = lexicon.save_if_dirty().err();
-    if let Ok(mut idx) = state.index.try_write() {
-        idx.set_lexicon(lexicon.clone());
-    } else {
-        let mut idx = state.index.write().await;
+    {
+        let mut idx = write_index(state).await;
         idx.set_lexicon(lexicon.clone());
     }
     // Rebuild site topics from the current corpus + grown lexicon and keep
     // prior agent summaries.
     let fresh = {
         let idx = state.index.read().await;
-        topics::build_site_topics(idx.docs(), &lexicon)
+        block_cpu(|| topics::build_site_topics(idx.docs(), &lexicon))
     };
     let prev = {
         let t = state.topics.read().await;
@@ -2835,7 +2910,7 @@ async fn perform_web_rescue(
     // concurrent auto-crawl tick merges instead of overwriting these docs.
     let persist = state.persist_lock.lock().await;
     let added_docs = {
-        let mut idx = state.index.write().await;
+        let mut idx = write_index(state).await;
         let before = idx.len();
         idx.add_docs(fetched);
         idx.docs()[before..].to_vec()
@@ -2844,7 +2919,7 @@ async fn perform_web_rescue(
     // guarantees no swap can happen between the append and the write.
     let write_res = {
         let idx = state.index.read().await;
-        write_docs_json(&state.data_dir, idx.docs())
+        block_cpu(|| write_docs_json(&state.data_dir, idx.docs()))
     };
     if let Err(e) = write_res {
         out.error = Some(match out.error {
@@ -3019,14 +3094,14 @@ async fn append_docs_live(
 ) -> (Vec<Doc>, Option<String>) {
     let persist = state.persist_lock.lock().await;
     let added_docs = {
-        let mut idx = state.index.write().await;
+        let mut idx = write_index(state).await;
         let before = idx.len();
         idx.add_docs(fetched);
         idx.docs()[before..].to_vec()
     };
     let write_res = {
         let idx = state.index.read().await;
-        write_docs_json(&state.data_dir, idx.docs())
+        block_cpu(|| write_docs_json(&state.data_dir, idx.docs()))
     };
     if let Ok(mut store) = state.store.lock() {
         if let Err(e) = store.upsert_docs(&added_docs) {
@@ -3560,7 +3635,7 @@ async fn run_search(
                 }
                 drop(idx);
                 {
-                    let mut idx_w = state.index.write().await;
+                    let mut idx_w = write_index(state).await;
                     for &ci in &assessment.unsafe_indices {
                         if let Some((pos, _)) = hits.get(ci) {
                             if let Some(doc) = idx_w.docs_mut().get_mut(*pos) {
@@ -3572,7 +3647,7 @@ async fn run_search(
                 {
                     let _persist = state.persist_lock.lock().await;
                     let idx_r = state.index.read().await;
-                    let _ = write_docs_json(&state.data_dir, idx_r.docs());
+                    let _ = block_cpu(|| write_docs_json(&state.data_dir, idx_r.docs()));
                     drop(idx_r);
                 }
                 if let Ok(mut seen) = state.last_seen.lock() {
@@ -4497,11 +4572,19 @@ async fn health_out(state: &AppState, status: &'static str, docs: usize) -> Heal
         let idx = state.index.read().await;
         (idx.vocabulary_len(), idx.learned_edge_count())
     };
+    // Never block `/health` behind a long SQLite writer/checkpoint: try the
+    // store lock once and fall back to the last crawl telemetry value.
     let queue_pending = state
         .store
-        .lock()
+        .try_lock()
         .map(|s| s.queue_counts().pending)
-        .unwrap_or(0);
+        .unwrap_or_else(|_| {
+            state
+                .crawl_status
+                .lock()
+                .map(|s| s.queue_pending)
+                .unwrap_or(0)
+        });
     HealthOut {
         status,
         docs,
@@ -4624,25 +4707,31 @@ async fn api_crawl(
         .map_err(|e| (StatusCode::BAD_GATEWAY, e))?;
     let out;
     let _persist = state.persist_lock.lock().await;
-    {
-        let mut idx = state.index.write().await;
-        let mut docs: Vec<Doc> = idx.docs().to_vec();
-        // Upsert by final URL: re-crawling a page replaces it instead of
-        // adding a duplicate result.
-        if let Some(pos) = docs.iter().position(|d| d.url == doc.url) {
-            let keep_id = docs[pos].id;
-            doc.id = keep_id;
-            docs[pos] = doc.clone();
-        } else {
-            // Recompute under the write lock so concurrent crawl requests
-            // never reuse the same id.
-            doc.id = docs.iter().map(|d| d.id + 1).max().unwrap_or(0);
-            docs.push(doc.clone());
-        }
-        out = CrawlOut { id: doc.id, url: doc.url.clone(), title: doc.title.clone() };
-        save_docs(&state.data_dir, &docs).map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
-        *idx = Index::from_docs(docs);
+    let mut docs: Vec<Doc> = {
+        let idx = state.index.read().await;
+        idx.docs().to_vec()
+    };
+    // Upsert by final URL: re-crawling a page replaces it instead of
+    // adding a duplicate result. `persist_lock` serializes writers, so the
+    // id recomputation below stays consistent without a long write lock.
+    if let Some(pos) = docs.iter().position(|d| d.url == doc.url) {
+        let keep_id = docs[pos].id;
+        doc.id = keep_id;
+        docs[pos] = doc.clone();
+    } else {
+        doc.id = docs.iter().map(|d| d.id + 1).max().unwrap_or(0);
+        docs.push(doc.clone());
     }
+    out = CrawlOut { id: doc.id, url: doc.url.clone(), title: doc.title.clone() };
+    let data_dir = state.data_dir.clone();
+    let new_index = tokio::task::spawn_blocking(move || {
+        save_docs(&data_dir, &docs)?;
+        Ok::<Index, String>(Index::from_docs(docs))
+    })
+    .await
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    replace_index(&state, new_index).await;
     if let Ok(mut seen) = state.last_seen.lock() {
         *seen = file_stamp(&state.data_dir);
     }
@@ -4716,31 +4805,37 @@ async fn api_index_site(
     let fetched = got.len();
     let mut titles = Vec::new();
     let _persist = state.persist_lock.lock().await;
-    {
-        let mut idx = state.index.write().await;
-        let mut docs: Vec<Doc> = idx.docs().to_vec();
-        let mut next_id = docs.iter().map(|d| d.id + 1).max().unwrap_or(0);
-        for mut d in got {
-            titles.push(serde_json::json!({"title": d.title, "url": d.url}));
-            let canon = crawler::canonicalize_url(&d.url).unwrap_or_else(|| d.url.clone());
-            let pos = docs.iter().position(|x| {
-                x.url == d.url
-                    || crawler::canonicalize_url(&x.url).unwrap_or_else(|| x.url.clone()) == canon
-            });
-            if let Some(p) = pos {
-                d.id = docs[p].id;
-                docs[p] = d;
-            } else {
-                d.id = next_id;
-                next_id += 1;
-                docs.push(d);
-            }
+    let mut docs: Vec<Doc> = {
+        let idx = state.index.read().await;
+        idx.docs().to_vec()
+    };
+    let mut next_id = docs.iter().map(|d| d.id + 1).max().unwrap_or(0);
+    for mut d in got {
+        titles.push(serde_json::json!({"title": d.title, "url": d.url}));
+        let canon = crawler::canonicalize_url(&d.url).unwrap_or_else(|| d.url.clone());
+        let pos = docs.iter().position(|x| {
+            x.url == d.url
+                || crawler::canonicalize_url(&x.url).unwrap_or_else(|| x.url.clone()) == canon
+        });
+        if let Some(p) = pos {
+            d.id = docs[p].id;
+            docs[p] = d;
+        } else {
+            d.id = next_id;
+            next_id += 1;
+            docs.push(d);
         }
-        if fetched > 0 {
-            save_docs(&state.data_dir, &docs)
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
-            *idx = Index::from_docs(docs);
-        }
+    }
+    if fetched > 0 {
+        let data_dir = state.data_dir.clone();
+        let new_index = tokio::task::spawn_blocking(move || {
+            save_docs(&data_dir, &docs)?;
+            Ok::<Index, String>(Index::from_docs(docs))
+        })
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+        replace_index(&state, new_index).await;
     }
     if let Ok(mut seen) = state.last_seen.lock() {
         *seen = file_stamp(&state.data_dir);
@@ -4891,6 +4986,31 @@ async fn api_link_score(Query(p): Query<HashMap<String, String>>) -> Json<serde_
     }))
 }
 
+/// Normalize a robots URL/domain input to a public http(s) origin, preserving
+/// non-default ports and rejecting non-http schemes such as `file://`.
+fn robots_origin(raw: &str) -> Result<String, String> {
+    let raw = raw.trim();
+    if raw.is_empty() {
+        return Err("missing url".into());
+    }
+    let candidate = if raw.contains("://") {
+        raw.to_string()
+    } else {
+        format!("https://{raw}/")
+    };
+    let parsed = reqwest::Url::parse(&candidate).map_err(|e| format!("invalid url: {e}"))?;
+    if !crate::fetch::is_allowed_public_url(&parsed) {
+        return Err("only public http/https URLs are allowed".into());
+    }
+    let host = parsed.host_str().unwrap_or("");
+    let bare = host.trim_end_matches('.').trim_matches(['[', ']']);
+    let is_ip = bare.parse::<std::net::IpAddr>().is_ok();
+    if !is_ip && (bare.starts_with('.') || !bare.contains('.')) {
+        return Err("invalid url: host must be a public domain".into());
+    }
+    Ok(parsed.origin().ascii_serialization())
+}
+
 /// Inspect a site's robots.txt using the same parser as the crawler.
 async fn api_robots(
     Query(p): Query<HashMap<String, String>>,
@@ -4900,21 +5020,7 @@ async fn api_robots(
         .or_else(|| p.get("domain"))
         .cloned()
         .unwrap_or_default();
-    let url = if raw.starts_with("http") {
-        raw
-    } else {
-        format!("https://{raw}/")
-    };
-    let parsed = reqwest::Url::parse(&url)
-        .map_err(|e| (StatusCode::BAD_REQUEST, format!("invalid url: {e}")))?;
-    if !crate::fetch::is_allowed_public_url(&parsed) {
-        return Err((StatusCode::BAD_REQUEST, "only public http/https URLs are allowed".into()));
-    }
-    let origin = format!(
-        "{}://{}",
-        parsed.scheme(),
-        parsed.host_str().unwrap_or("")
-    );
+    let origin = robots_origin(&raw).map_err(|e| (StatusCode::BAD_REQUEST, e))?;
     let client = crawler::http_client();
     let resp = client
         .get(format!("{origin}/robots.txt"))
@@ -8086,7 +8192,7 @@ fn icon_client() -> &'static reqwest::Client {
             .redirect(crate::fetch::safe_redirect_policy(4))
             .user_agent("Mozilla/5.0 (compatible; BegardBot/2.0)")
             .build()
-            .unwrap_or_else(|_| reqwest::Client::builder().build().unwrap_or_default())
+            .expect("secure icon client")
     })
 }
 
@@ -8231,9 +8337,37 @@ async fn fetch_site_icon(client: &reqwest::Client, domain: &str) -> Option<(Vec<
             return Some(v);
         }
     }
-    // Last resort: Google's public favicon resolver (follows to gstatic).
-    let resolver = format!("https://www.google.com/s2/favicons?domain={domain}&sz=64");
-    fetch_icon_at(client, &resolver).await
+    // No third-party (Google) favicon resolver: the server renders a local
+    // letter fallback when a site has no reachable icon.
+    None
+}
+
+/// Deterministic local SVG letter icon used when a site favicon cannot be
+/// fetched. Returning 200 SVG avoids browser 404 console noise and keeps all
+/// favicon traffic on our own origin.
+fn fallback_icon_svg(domain: &str) -> (Vec<u8>, String) {
+    const COLORS: [&str; 8] = [
+        "#5b5bd6", "#0f766e", "#b45309", "#be123c",
+        "#7c3aed", "#0369a1", "#4d7c0f", "#c2410c",
+    ];
+    let clean = domain.trim().trim_start_matches("www.");
+    let letter = clean
+        .chars()
+        .find(|c| c.is_ascii_alphanumeric())
+        .unwrap_or('?')
+        .to_ascii_uppercase();
+    let hash = clean
+        .bytes()
+        .fold(0usize, |acc, b| acc.wrapping_mul(31).wrapping_add(b as usize));
+    let color = COLORS[hash % COLORS.len()];
+    let svg = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 32 32\">\
+         <circle cx=\"16\" cy=\"16\" r=\"16\" fill=\"{color}\"/>\
+         <text x=\"16\" y=\"21.5\" text-anchor=\"middle\" font-family=\"system-ui,-apple-system,Segoe UI,sans-serif\" \
+         font-size=\"16\" font-weight=\"700\" fill=\"#fff\">{}</text></svg>",
+        html_escape(&letter.to_string())
+    );
+    (svg.into_bytes(), "image/svg+xml".to_string())
 }
 
 fn icon_response(bytes: Vec<u8>, mime: String, max_age: u32) -> axum::response::Response {
@@ -8269,17 +8403,15 @@ async fn domain_favicon(
         return icon_response(bytes, mime, 86400);
     }
     let client = icon_client();
-    match fetch_site_icon(client, &domain).await {
-        Some((bytes, mime)) => {
-            state
-                .favicons
-                .write()
-                .await
-                .insert(domain, (bytes.clone(), mime.clone()));
-            icon_response(bytes, mime, 86400)
-        }
-        None => StatusCode::NOT_FOUND.into_response(),
-    }
+    let (bytes, mime) = fetch_site_icon(client, &domain)
+        .await
+        .unwrap_or_else(|| fallback_icon_svg(&domain));
+    state
+        .favicons
+        .write()
+        .await
+        .insert(domain, (bytes.clone(), mime.clone()));
+    icon_response(bytes, mime, 86400)
 }
 
 async fn favicon_svg() -> axum::response::Response {
@@ -10067,17 +10199,18 @@ async fn api_admin_purge_domain(
         }
         docs_removed = before - remaining.len();
         if docs_removed > 0 {
-            let new_index = Index::from_docs(remaining);
+            let new_index = tokio::task::spawn_blocking(move || Index::from_docs(remaining))
+                .await
+                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
             let _persist = state.persist_lock.lock().await;
-            if let Err(e) = write_docs_json(&state.data_dir, new_index.docs()) {
+            if let Err(e) =
+                block_cpu(|| write_docs_json(&state.data_dir, new_index.docs()))
+            {
                 return Err((StatusCode::INTERNAL_SERVER_ERROR, format!("save docs failed: {e}")));
             }
             let docs_clone = new_index.docs().to_vec();
             let model_clone = new_index.learned_model().clone();
-            {
-                let mut idx = state.index.write().await;
-                *idx = new_index;
-            }
+            replace_index(&state, new_index).await;
             if let Ok(mut st) = state.store.lock() {
                 let _ = st.sync_docs(&docs_clone);
                 let _ = st.save_model(&model_clone);
@@ -10085,7 +10218,7 @@ async fn api_admin_purge_domain(
             if let Ok(mut seen) = state.last_seen.lock() {
                 *seen = file_stamp(&state.data_dir);
             }
-            trim_allocator();
+            let _ = tokio::task::spawn_blocking(trim_allocator).await;
         }
         docs_left = {
             let idx = state.index.read().await;
@@ -10252,6 +10385,37 @@ mod tests {
         assert!(dist_file("/etc/passwd").is_none());
         assert!(dist_file("fonts\\..\\app.js").is_none());
         assert!(dist_file("").is_none());
+    }
+
+    #[test]
+    fn robots_origin_validates_scheme_and_preserves_port() {
+        assert_eq!(robots_origin("example.com").unwrap(), "https://example.com");
+        assert_eq!(
+            robots_origin("http://example.com:8080/path?q=1").unwrap(),
+            "http://example.com:8080"
+        );
+        assert_eq!(
+            robots_origin("https://fa.wikipedia.org/wiki/پایتون").unwrap(),
+            "https://fa.wikipedia.org"
+        );
+        assert!(robots_origin("file:///etc/passwd").is_err());
+        assert!(robots_origin("ftp://example.com/").is_err());
+        assert!(robots_origin("http://127.0.0.1/").is_err());
+        assert!(robots_origin("http://localhost./").is_err());
+        assert!(robots_origin("http://user:pass@example.com/").is_err());
+        assert!(robots_origin("not-a-url").is_err());
+        assert!(robots_origin("https://singlelabel/").is_err());
+        assert!(robots_origin("").is_err());
+    }
+
+    #[test]
+    fn fallback_icon_is_local_svg_with_letter() {
+        let (bytes, mime) = fallback_icon_svg("www.wikipedia.org");
+        assert_eq!(mime, "image/svg+xml");
+        let svg = String::from_utf8(bytes).unwrap();
+        assert!(svg.contains("<svg"));
+        assert!(svg.contains(">W</text>"));
+        assert!(!svg.contains("google"));
     }
 
     #[test]

@@ -357,7 +357,12 @@ fn is_blocked_ipv4(v4: Ipv4Addr) -> bool {
         || (o[0] == 100 && (o[1] & 0xc0) == 64) // CGNAT 100.64.0.0/10
         || (o[0] == 192 && o[1] == 0 && o[2] == 0)
         || (o[0] == 192 && o[1] == 0 && o[2] == 2)
-        || (o[0] == 198 && (o[1] & 0xfe) == 18) // benchmarking 198.18.0.0/15
+        // RFC 2544 benchmarking 198.18.0.0/15 is used as the fake-IP DNS pool
+        // by local VPN/proxy clients (Clash, Arman VPN, ...), so allow it
+        // except the local fake-IP gateway/DNS /30 (198.18.0.0-3). Blocking
+        // the whole /15 would make every crawled hostname resolve to a
+        // "blocked address" on such machines.
+        || (o[0] == 198 && o[1] == 18 && o[2] == 0 && o[3] <= 3)
         || (o[0] == 198 && o[1] == 51 && o[2] == 100)
         || (o[0] == 203 && o[1] == 0 && o[2] == 113)
         || o[0] >= 240
@@ -681,9 +686,15 @@ mod tests {
         assert!(is_blocked_host("foo.local."));
         assert!(is_blocked_ip("100.64.0.1".parse().unwrap()));
         assert!(is_blocked_ip("198.18.0.1".parse().unwrap()));
+        assert!(is_blocked_ip("198.18.0.2".parse().unwrap()));
         assert!(is_blocked_ip("::ffff:127.0.0.1".parse().unwrap()));
         assert!(is_blocked_ip("fc00::1".parse().unwrap()));
         assert!(!is_blocked_ip("8.8.8.8".parse().unwrap()));
+        // Fake-IP DNS pools outside the local VPN /30 must stay reachable.
+        assert!(!is_blocked_ip("198.18.0.4".parse().unwrap()));
+        assert!(!is_blocked_ip("198.18.0.19".parse().unwrap()));
+        assert!(!is_blocked_ip("198.18.10.218".parse().unwrap()));
+        assert!(!is_blocked_ip("198.19.1.1".parse().unwrap()));
     }
 
     #[test]

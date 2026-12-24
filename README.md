@@ -47,7 +47,7 @@ Safe Search and a full crawl-management control plane.
 | Safe Search | None | Deterministic multilingual classifier, `unsafe` tags in SQLite + `docs.json`, admin lock and user toggle, filtering across search/suggest/home/AI/fetch/sort/discovery |
 | Admin & operations | No admin UI; run scripts manually | Unlisted `/admin/crawl` panel (live controls, Safe Search lock, tri-state agent flags, queue/domains/audit), `begard-tui` ratatui console and `begard-bench` ladder CLI |
 | Security | Basic local Flask app | Constant-time admin auth (fail-closed), SSRF-safe DNS resolver + redirect policy, CSP/security headers, HttpOnly/SameSite/Secure cookies, traversal guards, TLS verification on by default |
-| Tests & CI | No test suite or CI | 225 Rust unit tests, GitHub Actions for Rust + SPA, 800-entry feature catalog |
+| Tests & CI | No test suite or CI | 228 Rust unit tests, GitHub Actions for Rust + SPA, 800-entry feature catalog |
 | Layout | `app.py`, `crawler.py`, `templates/`, `static/` at root | `src/` (Rust), `web/` (SPA), `seeds/`, `bench/`, `scripts/`, `docs/screenshots/` |
 
 ---
@@ -510,7 +510,7 @@ npm run build    # tsc --noEmit && vite build → dist/
 ```bash
 scripts/build.sh                                              # SPA + release binaries
 
-# Rust unit tests (225 tests: tokenizer, ranking, operators, crawler/policy,
+# Rust unit tests (228 tests: tokenizer, ranking, operators, crawler/policy,
 # Safe Search, AI sort, store, admin controls, config, features, ...)
 cargo test --manifest-path Cargo.toml
 cargo check --all-targets --manifest-path Cargo.toml

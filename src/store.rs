@@ -781,6 +781,53 @@ impl Store {
         Ok(added)
     }
 
+    /// Batch-enqueue frontier rows in a single transaction and update the
+    /// seen-ledger for newly inserted rows. Used by the seeding loop instead
+    /// of thousands of individual autocommit writes while holding the store
+    /// mutex (which otherwise stalls `/health` and API requests for ~30s).
+    pub fn queue_enqueue_many_with_seen(
+        &mut self,
+        rows: &[(String, String, i64, f64, String)],
+    ) -> Result<usize, String> {
+        if rows.is_empty() {
+            return Ok(0);
+        }
+        let tx = self.conn.transaction().map_err(|e| e.to_string())?;
+        let mut added = 0usize;
+        {
+            let mut queue_stmt = tx
+                .prepare(
+                    "INSERT OR IGNORE INTO crawl_queue
+                     (url, domain, depth, priority, status, attempts, source, updated_at)
+                     VALUES (?1, ?2, ?3, ?4, 'pending', 0, ?5, ?6)",
+                )
+                .map_err(|e| e.to_string())?;
+            let mut seen_stmt = tx
+                .prepare(
+                    "INSERT INTO crawl_seen (url, domain, first_seen, last_seen, visited)
+                     VALUES (?1, ?2, ?3, ?3, 0)
+                     ON CONFLICT(url) DO UPDATE SET
+                        last_seen=excluded.last_seen,
+                        visited=visited+1",
+                )
+                .map_err(|e| e.to_string())?;
+            let now = now_ts();
+            for (url, domain, depth, priority, source) in rows {
+                let n = queue_stmt
+                    .execute(params![url, domain, depth, priority, source, now])
+                    .map_err(|e| e.to_string())?;
+                if n > 0 {
+                    added += n;
+                    seen_stmt
+                        .execute(params![url, domain, now])
+                        .map_err(|e| e.to_string())?;
+                }
+            }
+        }
+        tx.commit().map_err(|e| e.to_string())?;
+        Ok(added)
+    }
+
     /// Keep the SQLite WAL bounded during long 24/7 crawling sessions (the
     /// model/doc upserts otherwise grow the WAL into hundreds of MB).
     pub fn wal_checkpoint(&self) {
@@ -3040,6 +3087,38 @@ mod social_tests {
         }
         assert_eq!(store.queue_requeue_retryable(2, 10), 0);
         assert_eq!(store.queue_counts().failed, 3);
+    }
+
+    #[test]
+    fn queue_enqueue_many_with_seen_batches_and_records_seen() {
+        let mut store = Store::open_in_memory().unwrap();
+        let rows = vec![
+            (
+                "https://a.ir/".to_string(),
+                "a.ir".to_string(),
+                0,
+                100.0,
+                "outlink".to_string(),
+            ),
+            (
+                "https://a.ir/page".to_string(),
+                "a.ir".to_string(),
+                1,
+                90.0,
+                "page".to_string(),
+            ),
+        ];
+        assert_eq!(store.queue_enqueue_many_with_seen(&rows).unwrap(), 2);
+        assert_eq!(store.queue_counts().pending, 2);
+        assert_eq!(store.seen_count(), 2);
+        // Re-running is idempotent for the queue and does not touch seen rows.
+        assert_eq!(store.queue_enqueue_many_with_seen(&rows).unwrap(), 0);
+        assert_eq!(store.queue_counts().pending, 2);
+        assert_eq!(store.seen_count(), 2);
+        let batch = store.queue_next(10).unwrap();
+        assert_eq!(batch.len(), 2);
+        assert!(batch.iter().any(|i| i.url == "https://a.ir/page" && i.depth == 1));
+        assert!(store.queue_enqueue_many_with_seen(&[]).unwrap() == 0);
     }
 
     #[test]
