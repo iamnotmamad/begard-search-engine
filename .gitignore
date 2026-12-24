@@ -1,0 +1,29 @@
+# Rust build artifacts
+/target/
+
+# Live data, databases and local configuration
+/data/
+/.env
+.env
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Node / frontend
+node_modules/
+/web/node_modules/
+/web/dist/
+
+# Logs and editor/OS clutter
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Python leftovers (legacy v1)
+__pycache__/
+*.pyc

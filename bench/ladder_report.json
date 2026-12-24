@@ -1,0 +1,932 @@
+{
+  "avg_rank": 1.0908,
+  "brand_pass": 803,
+  "brand_total": 804,
+  "content_pass": 1682,
+  "content_total": 1696,
+  "docs": 2047,
+  "domains": 902,
+  "level_summary": [
+    {
+      "avg_rank": 1.12,
+      "brand_pass": 21,
+      "brand_total": 21,
+      "content_pass": 29,
+      "content_total": 29,
+      "failures": [],
+      "level": 1,
+      "mrr": 0.9466666666666665,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 45,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.02,
+      "brand_pass": 26,
+      "brand_total": 26,
+      "content_pass": 24,
+      "content_total": 24,
+      "failures": [],
+      "level": 2,
+      "mrr": 0.99,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 49,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.16,
+      "brand_pass": 21,
+      "brand_total": 22,
+      "content_pass": 28,
+      "content_total": 28,
+      "failures": [
+        {
+          "expected": "nahad.uast.ac.ir",
+          "kind": "brand",
+          "level": 3,
+          "query": "nahad",
+          "rank": 5,
+          "top_domains": [
+            "nahad.ir",
+            "nahad.uswr.ac.ir",
+            "nahad.ui.ac.ir",
+            "nahad.yums.ac.ir",
+            "nahad.uast.ac.ir"
+          ]
+        }
+      ],
+      "level": 3,
+      "mrr": 0.9506666666666667,
+      "pass": 49,
+      "pass_rate": 0.98,
+      "top1": 46,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.08,
+      "brand_pass": 20,
+      "brand_total": 20,
+      "content_pass": 30,
+      "content_total": 30,
+      "failures": [],
+      "level": 4,
+      "mrr": 0.9666666666666666,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 47,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.26,
+      "brand_pass": 21,
+      "brand_total": 21,
+      "content_pass": 28,
+      "content_total": 29,
+      "failures": [
+        {
+          "expected": "fa.wikipedia.org",
+          "kind": "title2",
+          "level": 5,
+          "query": "الگو:الگوهای تولد",
+          "rank": null,
+          "top_domains": [
+            "ana.ir",
+            "hamshahrionline.ir"
+          ]
+        }
+      ],
+      "level": 5,
+      "mrr": 0.95,
+      "pass": 49,
+      "pass_rate": 0.98,
+      "top1": 46,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.02,
+      "brand_pass": 20,
+      "brand_total": 20,
+      "content_pass": 30,
+      "content_total": 30,
+      "failures": [],
+      "level": 6,
+      "mrr": 0.99,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 49,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.08,
+      "brand_pass": 19,
+      "brand_total": 19,
+      "content_pass": 31,
+      "content_total": 31,
+      "failures": [],
+      "level": 7,
+      "mrr": 0.9840000000000001,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 49,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.02,
+      "brand_pass": 22,
+      "brand_total": 22,
+      "content_pass": 28,
+      "content_total": 28,
+      "failures": [],
+      "level": 8,
+      "mrr": 0.99,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 49,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.06,
+      "brand_pass": 19,
+      "brand_total": 19,
+      "content_pass": 31,
+      "content_total": 31,
+      "failures": [],
+      "level": 9,
+      "mrr": 0.9766666666666667,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 48,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.02,
+      "brand_pass": 22,
+      "brand_total": 22,
+      "content_pass": 28,
+      "content_total": 28,
+      "failures": [],
+      "level": 10,
+      "mrr": 0.99,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 49,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.0,
+      "brand_pass": 19,
+      "brand_total": 19,
+      "content_pass": 31,
+      "content_total": 31,
+      "failures": [],
+      "level": 11,
+      "mrr": 1.0,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 50,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.12,
+      "brand_pass": 22,
+      "brand_total": 22,
+      "content_pass": 27,
+      "content_total": 28,
+      "failures": [
+        {
+          "expected": "nahad.ir",
+          "kind": "heading2",
+          "level": 12,
+          "query": "اخبار مهم",
+          "rank": 7,
+          "top_domains": [
+            "parsfootball.com",
+            "mehrnews.com",
+            "khabarfoori.com",
+            "akharinkhabar.ir",
+            "farsnews.ir"
+          ]
+        }
+      ],
+      "level": 12,
+      "mrr": 0.9828571428571428,
+      "pass": 49,
+      "pass_rate": 0.98,
+      "top1": 49,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.02,
+      "brand_pass": 16,
+      "brand_total": 16,
+      "content_pass": 34,
+      "content_total": 34,
+      "failures": [],
+      "level": 13,
+      "mrr": 0.99,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 49,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.04,
+      "brand_pass": 23,
+      "brand_total": 23,
+      "content_pass": 27,
+      "content_total": 27,
+      "failures": [],
+      "level": 14,
+      "mrr": 0.98,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 48,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.02,
+      "brand_pass": 10,
+      "brand_total": 10,
+      "content_pass": 40,
+      "content_total": 40,
+      "failures": [],
+      "level": 15,
+      "mrr": 0.99,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 49,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.02,
+      "brand_pass": 20,
+      "brand_total": 20,
+      "content_pass": 30,
+      "content_total": 30,
+      "failures": [],
+      "level": 16,
+      "mrr": 0.99,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 49,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.0,
+      "brand_pass": 17,
+      "brand_total": 17,
+      "content_pass": 33,
+      "content_total": 33,
+      "failures": [],
+      "level": 17,
+      "mrr": 1.0,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 50,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.08,
+      "brand_pass": 25,
+      "brand_total": 25,
+      "content_pass": 25,
+      "content_total": 25,
+      "failures": [],
+      "level": 18,
+      "mrr": 0.96,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 46,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.04,
+      "brand_pass": 20,
+      "brand_total": 20,
+      "content_pass": 30,
+      "content_total": 30,
+      "failures": [],
+      "level": 19,
+      "mrr": 0.9866666666666666,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 49,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.02,
+      "brand_pass": 20,
+      "brand_total": 20,
+      "content_pass": 30,
+      "content_total": 30,
+      "failures": [],
+      "level": 20,
+      "mrr": 0.99,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 49,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.06,
+      "brand_pass": 16,
+      "brand_total": 16,
+      "content_pass": 34,
+      "content_total": 34,
+      "failures": [],
+      "level": 21,
+      "mrr": 0.9766666666666667,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 48,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.0,
+      "brand_pass": 19,
+      "brand_total": 19,
+      "content_pass": 31,
+      "content_total": 31,
+      "failures": [],
+      "level": 22,
+      "mrr": 1.0,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 50,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.22,
+      "brand_pass": 26,
+      "brand_total": 26,
+      "content_pass": 23,
+      "content_total": 24,
+      "failures": [
+        {
+          "expected": "fa.wikipedia.org",
+          "kind": "title2",
+          "level": 23,
+          "query": "الگو:راهنمای فنی",
+          "rank": null,
+          "top_domains": [
+            "rasa-itc.com",
+            "forbes.com",
+            "put.ac.ir"
+          ]
+        }
+      ],
+      "level": 23,
+      "mrr": 0.97,
+      "pass": 49,
+      "pass_rate": 0.98,
+      "top1": 48,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.04,
+      "brand_pass": 20,
+      "brand_total": 20,
+      "content_pass": 30,
+      "content_total": 30,
+      "failures": [],
+      "level": 24,
+      "mrr": 0.98,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 48,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.02,
+      "brand_pass": 19,
+      "brand_total": 19,
+      "content_pass": 31,
+      "content_total": 31,
+      "failures": [],
+      "level": 25,
+      "mrr": 0.99,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 49,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.0,
+      "brand_pass": 20,
+      "brand_total": 20,
+      "content_pass": 30,
+      "content_total": 30,
+      "failures": [],
+      "level": 26,
+      "mrr": 1.0,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 50,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.0,
+      "brand_pass": 18,
+      "brand_total": 18,
+      "content_pass": 32,
+      "content_total": 32,
+      "failures": [],
+      "level": 27,
+      "mrr": 1.0,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 50,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.04,
+      "brand_pass": 23,
+      "brand_total": 23,
+      "content_pass": 27,
+      "content_total": 27,
+      "failures": [],
+      "level": 28,
+      "mrr": 0.9866666666666666,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 49,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.18,
+      "brand_pass": 20,
+      "brand_total": 20,
+      "content_pass": 29,
+      "content_total": 30,
+      "failures": [
+        {
+          "expected": "tehran.nahad.ir",
+          "kind": "heading2",
+          "level": 29,
+          "query": "پیام تبریک",
+          "rank": 8,
+          "top_domains": [
+            "golbahar.ir",
+            "iaa.ir",
+            "vank.ir",
+            "fasa.nahad.ir",
+            "mazandaran.bmn.ir"
+          ]
+        }
+      ],
+      "level": 29,
+      "mrr": 0.9625,
+      "pass": 49,
+      "pass_rate": 0.98,
+      "top1": 47,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.04,
+      "brand_pass": 24,
+      "brand_total": 24,
+      "content_pass": 26,
+      "content_total": 26,
+      "failures": [],
+      "level": 30,
+      "mrr": 0.98,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 48,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.02,
+      "brand_pass": 18,
+      "brand_total": 18,
+      "content_pass": 32,
+      "content_total": 32,
+      "failures": [],
+      "level": 31,
+      "mrr": 0.99,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 49,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.06,
+      "brand_pass": 21,
+      "brand_total": 21,
+      "content_pass": 29,
+      "content_total": 29,
+      "failures": [],
+      "level": 32,
+      "mrr": 0.985,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 49,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.0,
+      "brand_pass": 24,
+      "brand_total": 24,
+      "content_pass": 26,
+      "content_total": 26,
+      "failures": [],
+      "level": 33,
+      "mrr": 1.0,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 50,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.0,
+      "brand_pass": 20,
+      "brand_total": 20,
+      "content_pass": 30,
+      "content_total": 30,
+      "failures": [],
+      "level": 34,
+      "mrr": 1.0,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 50,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.0,
+      "brand_pass": 17,
+      "brand_total": 17,
+      "content_pass": 33,
+      "content_total": 33,
+      "failures": [],
+      "level": 35,
+      "mrr": 1.0,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 50,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.0,
+      "brand_pass": 20,
+      "brand_total": 20,
+      "content_pass": 30,
+      "content_total": 30,
+      "failures": [],
+      "level": 36,
+      "mrr": 1.0,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 50,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.0,
+      "brand_pass": 20,
+      "brand_total": 20,
+      "content_pass": 30,
+      "content_total": 30,
+      "failures": [],
+      "level": 37,
+      "mrr": 1.0,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 50,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.02,
+      "brand_pass": 18,
+      "brand_total": 18,
+      "content_pass": 32,
+      "content_total": 32,
+      "failures": [],
+      "level": 38,
+      "mrr": 0.99,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 49,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.0,
+      "brand_pass": 24,
+      "brand_total": 24,
+      "content_pass": 26,
+      "content_total": 26,
+      "failures": [],
+      "level": 39,
+      "mrr": 1.0,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 50,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.04,
+      "brand_pass": 13,
+      "brand_total": 13,
+      "content_pass": 37,
+      "content_total": 37,
+      "failures": [],
+      "level": 40,
+      "mrr": 0.9866666666666667,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 49,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.48,
+      "brand_pass": 0,
+      "brand_total": 0,
+      "content_pass": 47,
+      "content_total": 50,
+      "failures": [
+        {
+          "expected": "modiseh.com",
+          "kind": "title2",
+          "level": 41,
+          "query": "فروشگاه اینترنتی",
+          "rank": 9,
+          "top_domains": [
+            "shop.irancell.ir",
+            "technolife.com",
+            "zanbil.ir",
+            "gooshishop.com",
+            "drshim.ir"
+          ]
+        },
+        {
+          "expected": "golestan.mporg.ir",
+          "kind": "title2",
+          "level": 41,
+          "query": "سازمان مديريت",
+          "rank": 6,
+          "top_domains": [
+            "kerman.mporg.ir",
+            "bushehr.mporg.ir",
+            "mazandaran.mporg.ir",
+            "esfahan.mporg.ir",
+            "lorestan.mporg.ir"
+          ]
+        },
+        {
+          "expected": "ads.cafebazaar.ir",
+          "kind": "title2",
+          "level": 41,
+          "query": "صفحه اصلی",
+          "rank": null,
+          "top_domains": [
+            "vank.ir",
+            "kub.ac.ir",
+            "bpps.ir",
+            "jsu.ac.ir",
+            "kntu.ac.ir"
+          ]
+        }
+      ],
+      "level": 41,
+      "mrr": 0.9355555555555556,
+      "pass": 47,
+      "pass_rate": 0.94,
+      "top1": 46,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.62,
+      "brand_pass": 0,
+      "brand_total": 0,
+      "content_pass": 47,
+      "content_total": 50,
+      "failures": [
+        {
+          "expected": "defanews.ir",
+          "kind": "title2",
+          "level": 42,
+          "query": "پایگاه اطلاع",
+          "rank": 9,
+          "top_domains": [
+            "dmk.ir",
+            "nay.ir",
+            "aja.ir",
+            "astaan.ir",
+            "mojen.ir"
+          ]
+        },
+        {
+          "expected": "umsu.ac.ir",
+          "kind": "title2",
+          "level": 42,
+          "query": "دانشگاه علوم",
+          "rank": 8,
+          "top_domains": [
+            "shmu.ac.ir",
+            "zbmu.ac.ir",
+            "kmu.ac.ir",
+            "hums.ac.ir",
+            "kums.ac.ir"
+          ]
+        },
+        {
+          "expected": "nit.ac.ir",
+          "kind": "title2",
+          "level": 42,
+          "query": "دانشگاه صنعتی",
+          "rank": 7,
+          "top_domains": [
+            "iut.ac.ir",
+            "sutech.ac.ir",
+            "aut.ac.ir",
+            "sharif.ir",
+            "qut.ac.ir"
+          ]
+        }
+      ],
+      "level": 42,
+      "mrr": 0.8849126984126984,
+      "pass": 47,
+      "pass_rate": 0.94,
+      "top1": 42,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.2,
+      "brand_pass": 0,
+      "brand_total": 0,
+      "content_pass": 50,
+      "content_total": 50,
+      "failures": [],
+      "level": 43,
+      "mrr": 0.9216666666666667,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 43,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.14,
+      "brand_pass": 0,
+      "brand_total": 0,
+      "content_pass": 49,
+      "content_total": 50,
+      "failures": [
+        {
+          "expected": "qom.ir",
+          "kind": "heading2",
+          "level": 44,
+          "query": "هماهنگی شهرداری",
+          "rank": 6,
+          "top_domains": [
+            "babol.ir",
+            "komijan.ir",
+            "arak.ir",
+            "semnan.ir",
+            "natanz.ir"
+          ]
+        }
+      ],
+      "level": 44,
+      "mrr": 0.97,
+      "pass": 49,
+      "pass_rate": 0.98,
+      "top1": 48,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.3,
+      "brand_pass": 0,
+      "brand_total": 0,
+      "content_pass": 50,
+      "content_total": 50,
+      "failures": [],
+      "level": 45,
+      "mrr": 0.9129999999999999,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 43,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.12,
+      "brand_pass": 0,
+      "brand_total": 0,
+      "content_pass": 50,
+      "content_total": 50,
+      "failures": [],
+      "level": 46,
+      "mrr": 0.955,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 46,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.08,
+      "brand_pass": 0,
+      "brand_total": 0,
+      "content_pass": 50,
+      "content_total": 50,
+      "failures": [],
+      "level": 47,
+      "mrr": 0.96,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 46,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.22,
+      "brand_pass": 0,
+      "brand_total": 0,
+      "content_pass": 49,
+      "content_total": 50,
+      "failures": [
+        {
+          "expected": "cbi.ir",
+          "kind": "heading2",
+          "level": 48,
+          "query": "آخرین خبرها",
+          "rank": 8,
+          "top_domains": [
+            "akharinkhabar.ir",
+            "parsfootball.com",
+            "cnn.com",
+            "theguardian.com",
+            "swhb.ir"
+          ]
+        }
+      ],
+      "level": 48,
+      "mrr": 0.9425,
+      "pass": 49,
+      "pass_rate": 0.98,
+      "top1": 45,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.1,
+      "brand_pass": 0,
+      "brand_total": 0,
+      "content_pass": 50,
+      "content_total": 50,
+      "failures": [],
+      "level": 49,
+      "mrr": 0.9633333333333333,
+      "pass": 50,
+      "pass_rate": 1.0,
+      "top1": 47,
+      "total": 50
+    },
+    {
+      "avg_rank": 1.34,
+      "brand_pass": 0,
+      "brand_total": 0,
+      "content_pass": 48,
+      "content_total": 50,
+      "failures": [
+        {
+          "expected": "hafez.ac.ir",
+          "kind": "title2",
+          "level": 50,
+          "query": "موسسه آموزش",
+          "rank": 6,
+          "top_domains": [
+            "eqbal.ac.ir",
+            "aryan.ac.ir",
+            "afagh.ac.ir",
+            "besat.ac.ir",
+            "icss.ac.ir"
+          ]
+        },
+        {
+          "expected": "zums.ac.ir",
+          "kind": "title3",
+          "level": 50,
+          "query": "صفحه اصلی دانشگاه",
+          "rank": null,
+          "top_domains": [
+            "kub.ac.ir",
+            "shirazu.ac.ir",
+            "qom.ac.ir",
+            "sharif.ir",
+            "eyc.ac.ir"
+          ]
+        }
+      ],
+      "level": 50,
+      "mrr": 0.9433333333333335,
+      "pass": 48,
+      "pass_rate": 0.96,
+      "top1": 46,
+      "total": 50
+    }
+  ],
+  "levels": 50,
+  "mrr": 0.975819841269841,
+  "pass": 2485,
+  "pass_rate": 0.994,
+  "per_level": 50,
+  "queries": 2500
+}

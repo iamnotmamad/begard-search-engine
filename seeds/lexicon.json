@@ -1,0 +1,1669 @@
+{
+  "version": 2,
+  "description": "Begard v2 curated bilingual lexicon seed (v2: acronyms + AI concepts). Runtime growth is written to data/lexicon.json by the auto-lexicon / sorter agent.",
+  "entries": {
+    "موبایل": {
+      "translations": [
+        "phone",
+        "mobile"
+      ],
+      "synonyms": [
+        "گوشی",
+        "تلفن"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "گوشی": {
+      "translations": [
+        "phone",
+        "mobile"
+      ],
+      "synonyms": [
+        "موبایل"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "تلفن": {
+      "translations": [],
+      "synonyms": [
+        "موبایل",
+        "گوشی"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "phone": {
+      "translations": [
+        "موبایل",
+        "گوشی"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "mobile": {
+      "translations": [
+        "موبایل",
+        "گوشی"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "خودرو": {
+      "translations": [
+        "car"
+      ],
+      "synonyms": [
+        "ماشین"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "خودرو",
+      "source": "seed"
+    },
+    "ماشین": {
+      "translations": [
+        "car"
+      ],
+      "synonyms": [
+        "خودرو"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "خودرو",
+      "source": "seed"
+    },
+    "car": {
+      "translations": [
+        "خودرو",
+        "ماشین"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "خودرو",
+      "source": "seed"
+    },
+    "قیمت": {
+      "translations": [
+        "price"
+      ],
+      "synonyms": [
+        "هزینه",
+        "ارزش"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "خرید",
+      "source": "seed"
+    },
+    "هزینه": {
+      "translations": [
+        "price"
+      ],
+      "synonyms": [
+        "قیمت"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "خرید",
+      "source": "seed"
+    },
+    "price": {
+      "translations": [
+        "قیمت",
+        "هزینه"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "خرید",
+      "source": "seed"
+    },
+    "برنامهنویسی": {
+      "translations": [
+        "programming"
+      ],
+      "synonyms": [
+        "کدنویسی",
+        "کد"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "کدنویسی": {
+      "translations": [
+        "programming"
+      ],
+      "synonyms": [
+        "برنامهنویسی"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "programming": {
+      "translations": [
+        "برنامهنویسی",
+        "کدنویسی"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "ai": {
+      "translations": [
+        "هوش",
+        "مصنوعی"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "هوشمصنوعی": {
+      "translations": [
+        "ai"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "learning": {
+      "translations": [
+        "یادگیری"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "آموزش",
+      "source": "seed"
+    },
+    "خبر": {
+      "translations": [
+        "news"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "اخبار",
+      "source": "seed"
+    },
+    "news": {
+      "translations": [
+        "خبر",
+        "اخبار"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "اخبار",
+      "source": "seed"
+    },
+    "اخبار": {
+      "translations": [
+        "news"
+      ],
+      "synonyms": [
+        "خبر"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "اخبار",
+      "source": "seed"
+    },
+    "download": {
+      "translations": [
+        "دانلود"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "خرید": {
+      "translations": [
+        "buy"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "خرید",
+      "source": "seed"
+    },
+    "buy": {
+      "translations": [
+        "خرید"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "خرید",
+      "source": "seed"
+    },
+    "ایران": {
+      "translations": [
+        "iran"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "iran": {
+      "translations": [
+        "ایران"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "آموزش": {
+      "translations": [
+        "tutorial",
+        "learning"
+      ],
+      "synonyms": [
+        "یادگیری"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "آموزش",
+      "source": "seed"
+    },
+    "یادگیری": {
+      "translations": [
+        "learning"
+      ],
+      "synonyms": [
+        "آموزش"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "آموزش",
+      "source": "seed"
+    },
+    "tutorial": {
+      "translations": [
+        "آموزش",
+        "یادگیری"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "آموزش",
+      "source": "seed"
+    },
+    "دانشگاه": {
+      "translations": [
+        "university",
+        "college"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "آموزش",
+      "source": "seed"
+    },
+    "university": {
+      "translations": [
+        "دانشگاه"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "آموزش",
+      "source": "seed"
+    },
+    "رایانه": {
+      "translations": [
+        "computer"
+      ],
+      "synonyms": [
+        "کامپیوتر"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "کامپیوتر": {
+      "translations": [
+        "computer"
+      ],
+      "synonyms": [
+        "رایانه"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "computer": {
+      "translations": [
+        "رایانه",
+        "کامپیوتر"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "رمز": {
+      "translations": [
+        "password"
+      ],
+      "synonyms": [
+        "پسورد"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "پسورد": {
+      "translations": [
+        "password"
+      ],
+      "synonyms": [
+        "رمز"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "password": {
+      "translations": [
+        "رمز",
+        "پسورد"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "ورود": {
+      "translations": [
+        "login"
+      ],
+      "synonyms": [
+        "لاگین"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "لاگین": {
+      "translations": [
+        "login"
+      ],
+      "synonyms": [
+        "ورود"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "login": {
+      "translations": [
+        "ورود",
+        "لاگین"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "عکس": {
+      "translations": [
+        "image",
+        "photo"
+      ],
+      "synonyms": [
+        "تصویر"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "تصویر": {
+      "translations": [
+        "image"
+      ],
+      "synonyms": [
+        "عکس"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "image": {
+      "translations": [
+        "عکس",
+        "تصویر"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "پزشک": {
+      "translations": [
+        "doctor"
+      ],
+      "synonyms": [
+        "دکتر"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "سلامت",
+      "source": "seed"
+    },
+    "دکتر": {
+      "translations": [
+        "doctor"
+      ],
+      "synonyms": [
+        "پزشک"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "سلامت",
+      "source": "seed"
+    },
+    "doctor": {
+      "translations": [
+        "پزشک",
+        "دکتر"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "سلامت",
+      "source": "seed"
+    },
+    "هواپیما": {
+      "translations": [
+        "flight"
+      ],
+      "synonyms": [
+        "پرواز"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "سفر",
+      "source": "seed"
+    },
+    "پرواز": {
+      "translations": [
+        "flight"
+      ],
+      "synonyms": [
+        "هواپیما"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "سفر",
+      "source": "seed"
+    },
+    "flight": {
+      "translations": [
+        "پرواز",
+        "هواپیما"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "سفر",
+      "source": "seed"
+    },
+    "استخدام": {
+      "translations": [
+        "job"
+      ],
+      "synonyms": [
+        "شغل",
+        "کاریابی"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "شغل",
+      "source": "seed"
+    },
+    "شغل": {
+      "translations": [
+        "job"
+      ],
+      "synonyms": [
+        "استخدام"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "شغل",
+      "source": "seed"
+    },
+    "job": {
+      "translations": [
+        "استخدام",
+        "شغل"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "شغل",
+      "source": "seed"
+    },
+    "فیلم": {
+      "translations": [
+        "movie"
+      ],
+      "synonyms": [
+        "سینما"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "سرگرمی",
+      "source": "seed"
+    },
+    "movie": {
+      "translations": [
+        "فیلم",
+        "سینما"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "سرگرمی",
+      "source": "seed"
+    },
+    "شبکه": {
+      "translations": [
+        "network"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "network": {
+      "translations": [
+        "شبکه"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "امنیت": {
+      "translations": [
+        "security"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "security": {
+      "translations": [
+        "امنیت"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "دیوار": {
+      "translations": [
+        "divar"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "divar": {
+      "translations": [
+        "دیوار"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "ویندوز": {
+      "translations": [
+        "windows"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "windows": {
+      "translations": [
+        "ویندوز"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "پایتون": {
+      "translations": [
+        "python"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "python": {
+      "translations": [
+        "پایتون"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "اندروید": {
+      "translations": [
+        "android"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "android": {
+      "translations": [
+        "اندروید"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "اینستاگرام": {
+      "translations": [
+        "instagram"
+      ],
+      "synonyms": [
+        "اینستا"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "اینستا": {
+      "translations": [
+        "instagram"
+      ],
+      "synonyms": [
+        "اینستاگرام"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "instagram": {
+      "translations": [
+        "اینستاگرام",
+        "اینستا"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "تلگرام": {
+      "translations": [
+        "telegram"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "telegram": {
+      "translations": [
+        "تلگرام"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "واتساپ": {
+      "translations": [
+        "whatsapp"
+      ],
+      "synonyms": [
+        "واتس‌اپ"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "whatsapp": {
+      "translations": [
+        "واتساپ"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "گوگل": {
+      "translations": [
+        "google"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "google": {
+      "translations": [
+        "گوگل"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "یوتیوب": {
+      "translations": [
+        "youtube"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "youtube": {
+      "translations": [
+        "یوتیوب"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "لینوکس": {
+      "translations": [
+        "linux"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "linux": {
+      "translations": [
+        "لینوکس"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "مک": {
+      "translations": [
+        "mac",
+        "macos"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "آیفون": {
+      "translations": [
+        "iphone"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "iphone": {
+      "translations": [
+        "آیفون"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "سامسونگ": {
+      "translations": [
+        "samsung"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "samsung": {
+      "translations": [
+        "سامسونگ"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "شیائومی": {
+      "translations": [
+        "xiaomi"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "xiaomi": {
+      "translations": [
+        "شیائومی"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "تلویزیون": {
+      "translations": [
+        "tv",
+        "television"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "سایت": {
+      "translations": [
+        "website",
+        "site"
+      ],
+      "synonyms": [
+        "وبسایت"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "وبسایت": {
+      "translations": [
+        "website"
+      ],
+      "synonyms": [
+        "سایت"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "اینترنت": {
+      "translations": [
+        "internet"
+      ],
+      "synonyms": [
+        "نت"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "internet": {
+      "translations": [
+        "اینترنت"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "ایمیل": {
+      "translations": [
+        "email"
+      ],
+      "synonyms": [
+        "میل"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "email": {
+      "translations": [
+        "ایمیل"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "فایل": {
+      "translations": [
+        "file"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "file": {
+      "translations": [
+        "فایل"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "بازی": {
+      "translations": [
+        "game"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "سرگرمی",
+      "source": "seed"
+    },
+    "game": {
+      "translations": [
+        "بازی"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "سرگرمی",
+      "source": "seed"
+    },
+    "موسیقی": {
+      "translations": [
+        "music"
+      ],
+      "synonyms": [
+        "آهنگ"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "سرگرمی",
+      "source": "seed"
+    },
+    "آهنگ": {
+      "translations": [
+        "music"
+      ],
+      "synonyms": [
+        "موسیقی"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "سرگرمی",
+      "source": "seed"
+    },
+    "music": {
+      "translations": [
+        "موسیقی",
+        "آهنگ"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "سرگرمی",
+      "source": "seed"
+    },
+    "کتاب": {
+      "translations": [
+        "book"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "آموزش",
+      "source": "seed"
+    },
+    "book": {
+      "translations": [
+        "کتاب"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "آموزش",
+      "source": "seed"
+    },
+    "مدرسه": {
+      "translations": [
+        "school"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "آموزش",
+      "source": "seed"
+    },
+    "school": {
+      "translations": [
+        "مدرسه"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "آموزش",
+      "source": "seed"
+    },
+    "بیمارستان": {
+      "translations": [
+        "hospital"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "سلامت",
+      "source": "seed"
+    },
+    "hospital": {
+      "translations": [
+        "بیمارستان"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "سلامت",
+      "source": "seed"
+    },
+    "دارو": {
+      "translations": [
+        "medicine",
+        "drug"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "سلامت",
+      "source": "seed"
+    },
+    "ورزش": {
+      "translations": [
+        "sport"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "سرگرمی",
+      "source": "seed"
+    },
+    "sport": {
+      "translations": [
+        "ورزش"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "سرگرمی",
+      "source": "seed"
+    },
+    "فوتبال": {
+      "translations": [
+        "football"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "سرگرمی",
+      "source": "seed"
+    },
+    "football": {
+      "translations": [
+        "فوتبال"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "سرگرمی",
+      "source": "seed"
+    },
+    "قطار": {
+      "translations": [
+        "train"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "سفر",
+      "source": "seed"
+    },
+    "هتل": {
+      "translations": [
+        "hotel"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "سفر",
+      "source": "seed"
+    },
+    "hotel": {
+      "translations": [
+        "هتل"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "سفر",
+      "source": "seed"
+    },
+    "بلیط": {
+      "translations": [
+        "ticket"
+      ],
+      "synonyms": [
+        "بلیت"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "سفر",
+      "source": "seed"
+    },
+    "ticket": {
+      "translations": [
+        "بلیط",
+        "بلیت"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "سفر",
+      "source": "seed"
+    },
+    "سرور": {
+      "translations": [
+        "server",
+        "hosting",
+        "vps"
+      ],
+      "synonyms": [
+        "هاست",
+        "هاستینگ"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "server": {
+      "translations": [
+        "سرور"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "هاست": {
+      "translations": [
+        "host",
+        "hosting"
+      ],
+      "synonyms": [
+        "سرور"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "hosting": {
+      "translations": [
+        "هاست",
+        "سرور"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "vps": {
+      "translations": [],
+      "synonyms": [
+        "vps"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "مجازی": {
+      "translations": [
+        "virtual",
+        "vps"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "virtual": {
+      "translations": [
+        "مجازی"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "ارزان": {
+      "translations": [
+        "cheap",
+        "economical",
+        "economic"
+      ],
+      "synonyms": [
+        "تخفیف",
+        "اقتصادی",
+        "ارزان‌قیمت",
+        "به‌صرفه",
+        "مقرون‌به‌صرفه"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "خرید",
+      "source": "seed"
+    },
+    "cheap": {
+      "translations": [
+        "ارزان",
+        "تخفیف"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "خرید",
+      "source": "seed"
+    },
+    "تخفیف": {
+      "translations": [
+        "cheap",
+        "off",
+        "discount"
+      ],
+      "synonyms": [
+        "ارزان"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "خرید",
+      "source": "seed"
+    },
+    "رایگان": {
+      "translations": [
+        "free"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "خرید",
+      "source": "seed"
+    },
+    "free": {
+      "translations": [
+        "رایگان"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "خرید",
+      "source": "seed"
+    },
+    "دانلود": {
+      "translations": [
+        "download"
+      ],
+      "synonyms": [
+        "دریافت",
+        "نصب"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "دریافت": {
+      "translations": [
+        "download",
+        "get"
+      ],
+      "synonyms": [
+        "دانلود"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "اپلیکیشن": {
+      "translations": [
+        "app",
+        "application"
+      ],
+      "synonyms": [
+        "برنامه"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "اپ": {
+      "translations": [
+        "app"
+      ],
+      "synonyms": [
+        "اپلیکیشن"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "app": {
+      "translations": [
+        "اپلیکیشن",
+        "برنامه"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "نرم‌افزار": {
+      "translations": [
+        "software"
+      ],
+      "synonyms": [
+        "نرمافزار"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "نرمافزار": {
+      "translations": [
+        "software"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "سرویس": {
+      "translations": [
+        "service"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "service": {
+      "translations": [
+        "سرویس"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "",
+      "source": "seed"
+    },
+    "فروشگاه": {
+      "translations": [
+        "shop",
+        "store"
+      ],
+      "synonyms": [],
+      "related": [],
+      "meaning": "",
+      "topic": "خرید",
+      "source": "seed"
+    },
+    "فروش": {
+      "translations": [
+        "buy",
+        "sale"
+      ],
+      "synonyms": [
+        "خرید"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "خرید",
+      "source": "seed"
+    },
+    "سفارش": {
+      "translations": [
+        "order"
+      ],
+      "synonyms": [
+        "خرید"
+      ],
+      "related": [],
+      "meaning": "",
+      "topic": "خرید",
+      "source": "seed"
+    },
+    "هوش مصنوعی": {
+      "translations": [
+        "artificial intelligence",
+        "ai"
+      ],
+      "synonyms": [
+        "هوش"
+      ],
+      "related": [
+        "یادگیری ماشین"
+      ],
+      "meaning": "توانایی ماشین‌ها در انجام کارهای هوشمند",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "هوش": {
+      "translations": [
+        "intelligence"
+      ],
+      "synonyms": [],
+      "related": [
+        "هوش مصنوعی"
+      ],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "مصنوعی": {
+      "translations": [
+        "artificial"
+      ],
+      "synonyms": [],
+      "related": [
+        "هوش مصنوعی"
+      ],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "یادگیری ماشین": {
+      "translations": [
+        "machine learning"
+      ],
+      "synonyms": [
+        "ماشین لرنینگ"
+      ],
+      "related": [
+        "هوش مصنوعی"
+      ],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "api": {
+      "translations": [
+        "ای‌پی‌آی"
+      ],
+      "synonyms": [],
+      "related": [
+        "برنامه‌نویسی"
+      ],
+      "meaning": "رابط برنامه‌نویسی نرم‌افزار",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "seo": {
+      "translations": [
+        "سئو"
+      ],
+      "synonyms": [],
+      "related": [
+        "بازاریابی"
+      ],
+      "meaning": "بهینه‌سازی موتور جستجو",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "vpn": {
+      "translations": [
+        "وی‌پی‌ان"
+      ],
+      "synonyms": [],
+      "related": [
+        "اینترنت"
+      ],
+      "meaning": "شبکه خصوصی مجازی",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "gpu": {
+      "translations": [
+        "پردازنده گرافیکی"
+      ],
+      "synonyms": [],
+      "related": [
+        "کارت گرافیک"
+      ],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "cpu": {
+      "translations": [
+        "پردازنده"
+      ],
+      "synonyms": [],
+      "related": [
+        "سخت‌افزار"
+      ],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    },
+    "cms": {
+      "translations": [
+        "سیستم مدیریت محتوا"
+      ],
+      "synonyms": [],
+      "related": [
+        "وبسایت"
+      ],
+      "meaning": "",
+      "topic": "فناوری",
+      "source": "seed"
+    }
+  }
+}
