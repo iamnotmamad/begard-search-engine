@@ -60,7 +60,7 @@ fn b64_decode(input: &str) -> Option<Vec<u8>> {
 
 /// Constant-time comparison of a candidate secret against the expected secret
 /// (hashes both sides first so lengths never leak through timing).
-pub(crate) fn secret_eq(candidate: &str, expected: &str) -> bool {
+fn secret_eq(candidate: &str, expected: &str) -> bool {
     let a = crate::accounts::sha256_hex(candidate.as_bytes());
     let b = crate::accounts::sha256_hex(expected.as_bytes());
     let mut diff = 0u8;
