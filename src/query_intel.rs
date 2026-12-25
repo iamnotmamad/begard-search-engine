@@ -138,6 +138,22 @@ pub fn infer_topic(terms: &[String], lexicon: &Lexicon) -> (String, Vec<(String,
     (topic, list)
 }
 
+/// Uppercase ASCII acronyms in the raw query (2..=6 chars), deduped in order.
+pub fn extract_acronyms(query: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for word in query.split_whitespace() {
+        let w = word.trim_matches(|c: char| !c.is_ascii_alphanumeric());
+        if (2..=6).contains(&w.chars().count())
+            && w.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+            && w.chars().any(|c| c.is_ascii_uppercase())
+            && !out.iter().any(|x| x == w)
+        {
+            out.push(w.to_string());
+        }
+    }
+    out
+}
+
 /// Analyze a raw query for intent/topic/language metadata.
 pub fn analyze(query: &str, lexicon: &Lexicon) -> QueryIntel {
     let terms = tokenize(query);
@@ -148,12 +164,7 @@ pub fn analyze(query: &str, lexicon: &Lexicon) -> QueryIntel {
     let wants_download = terms.iter().any(|t| matches!(t.as_str(), "دانلود" | "download" | "اپ" | "app"));
     let is_question = query.contains('؟') || query.contains('?') || terms.iter().any(|t| matches!(t.as_str(), "چیست" | "کیست" | "چگونه" | "چطور" | "what" | "who" | "how"));
     let has_operator = lower.contains("site:") || lower.contains("intitle:") || lower.contains("inurl:") || lower.contains("filetype:") || lower.contains("lang:") || lower.contains("topic:") || lower.contains("before:") || lower.contains("after:") || query.contains('"') || query.split_whitespace().any(|w| w.starts_with('-') && w.len() > 1);
-    let mut acronyms = Vec::new();
-    for t in &terms {
-        if t.chars().count() >= 2 && t.chars().count() <= 6 && t.chars().all(|c| c.is_ascii_alphabetic()) && t.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()) {
-            acronyms.push(t.to_string());
-        }
-    }
+    let acronyms = extract_acronyms(query);
     QueryIntel {
         normalized: terms.join(" "),
         intent: Some(detect_intent(&terms)),
@@ -338,6 +349,15 @@ mod tests {
         ));
         assert!(!near_duplicate_title("قیمت گوشی", "اخبار امروز"));
         assert!(!near_duplicate_title("", "x"));
+    }
+
+    #[test]
+    fn acronyms_survive_lowercase_tokenization() {
+        let lex = Lexicon::seed();
+        let intel = analyze("AI و GPT4 در پایتون", &lex);
+        assert_eq!(intel.acronyms, vec!["AI", "GPT4"]);
+        assert_eq!(extract_acronyms("rust و ai"), Vec::<String>::new());
+        assert_eq!(extract_acronyms("Rust و AI"), vec!["AI"]);
     }
 
     #[test]

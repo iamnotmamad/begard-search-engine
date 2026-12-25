@@ -164,7 +164,12 @@ pub fn parse_query(raw: &str) -> ParsedQuery {
             .or_else(|| lower.strip_prefix("domain:"))
             .or_else(|| lower.strip_prefix("host:"))
         {
-            let dom = dom.trim().trim_end_matches('/').trim_start_matches("www.");
+            let dom = dom
+                .trim()
+                .split('/')
+                .next()
+                .unwrap_or("")
+                .trim_start_matches("www.");
             if !dom.is_empty() {
                 q.site = Some(dom.to_string());
             }
@@ -174,7 +179,12 @@ pub fn parse_query(raw: &str) -> ParsedQuery {
             .strip_prefix("-site:")
             .or_else(|| lower.strip_prefix("-domain:"))
         {
-            let dom = dom.trim().trim_end_matches('/').trim_start_matches("www.");
+            let dom = dom
+                .trim()
+                .split('/')
+                .next()
+                .unwrap_or("")
+                .trim_start_matches("www.");
             if !dom.is_empty() {
                 q.excluded_sites.push(dom.to_string());
             }
@@ -215,9 +225,9 @@ pub fn parse_query(raw: &str) -> ParsedQuery {
             }
             continue;
         }
-        if let Some(t) = word
+        if let Some(t) = lower
             .strip_prefix("before:")
-            .or_else(|| word.strip_prefix("until:"))
+            .or_else(|| lower.strip_prefix("until:"))
         {
             let norm = normalize(t.trim());
             if let Some(d) = parse_date_days(&norm) {
@@ -225,7 +235,7 @@ pub fn parse_query(raw: &str) -> ParsedQuery {
             }
             continue;
         }
-        if let Some(t) = word.strip_prefix("after:").or_else(|| word.strip_prefix("since:")) {
+        if let Some(t) = lower.strip_prefix("after:").or_else(|| lower.strip_prefix("since:")) {
             let norm = normalize(t.trim());
             if let Some(d) = parse_date_days(&norm) {
                 q.after = Some(d);
@@ -425,12 +435,16 @@ fn char_grams(text: &str) -> HashMap<String, u32> {
 /// (so «خرید vps ارزان» requires VPS content, not the literal word «خرید»)
 /// but still add score and title-coverage boosts.
 fn is_intent_word(term: &str) -> bool {
+    let t: String = term
+        .chars()
+        .filter(|&c| c != '\u{200C}' && c != '؟' && c != '?')
+        .collect();
     matches!(
-        term,
+        t.as_str(),
         "دانلود" | "خرید" | "فروش" | "سفارش" | "نصب" | "دریافت"
-        | "بهترین" | "جدید" | "جدیدترین" | "ارزان" | "ارزانترین" | "ارزان‌ترین" | "رایگان"
+        | "بهترین" | "جدید" | "جدیدترین" | "ارزان" | "ارزانترین" | "رایگان"
         | "آموزش" | "آموزشی" | "چیست" | "چگونه" | "چطور" | "چرا" | "آیا" | "کدام" | "معرفی"
-        | "بررسی" | "مقایسه" | "راهنما" | "راهنمای" | "روش" | "چیه" | "چیه؟" | "کدوم"
+        | "بررسی" | "مقایسه" | "راهنما" | "راهنمای" | "روش" | "چیه" | "کدوم"
         | "download" | "buy" | "cheap" | "price" | "best" | "free" | "tutorial" | "how"
         | "what" | "review" | "guide"
     )
@@ -508,15 +522,29 @@ fn today_days() -> i64 {
     secs.div_euclid(86_400)
 }
 
+fn current_year() -> i64 {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    1970 + secs.div_euclid(31_556_952)
+}
+
 /// Does the query ask for fresh/time-sensitive content? (news / today /
-/// latest / new …). Freshness boosts apply only when this is true.
+/// latest / new / recent year …). Freshness boosts apply only when this is true.
 pub fn freshness_intent(terms: &[String]) -> bool {
     const WORDS: &[&str] = &[
         "اخبار", "خبر", "جدید", "جدیدترین", "امروز", "آخرین", "فوری", "تازه",
         "بهروز", "روز", "هفته", "news", "latest", "today", "breaking", "new",
-        "recent", "updated", "2025", "2026",
+        "recent", "updated",
     ];
-    terms.iter().any(|t| WORDS.contains(&t.as_str()))
+    let year = current_year();
+    terms.iter().any(|t| {
+        WORDS.contains(&t.as_str())
+            || (t.len() == 4
+                && t.bytes().all(|b| b.is_ascii_digit())
+                && matches!(t.parse::<i64>(), Ok(n) if (year - 1..=year + 1).contains(&n)))
+    })
 }
 
 /// Completeness prior in ~[0, 3.2]: real titles/meta/headings and a
@@ -4291,5 +4319,28 @@ mod tests {
         let safe = ix.search_safe("پایتون", 5, true);
         assert!(!safe.is_empty());
         assert_eq!(ix.search_safe("پایتون", 5, false).len(), safe.len());
+    }
+
+    #[test]
+    fn date_operators_are_case_insensitive_with_persian_digits() {
+        let q = parse_query("BEFORE:۱۴۰۳-۰۱-۰۱ SINCE:2024-01-01");
+        assert_eq!(q.before, parse_date_days("1403-01-01"));
+        assert_eq!(q.after, parse_date_days("2024-01-01"));
+    }
+
+    #[test]
+    fn site_operator_ignores_path_suffix() {
+        let q = parse_query("site:fa.wikipedia.org/wiki/AI -site:example.com/spam");
+        assert_eq!(q.site.as_deref(), Some("fa.wikipedia.org"));
+        assert_eq!(q.excluded_sites, vec!["example.com".to_string()]);
+    }
+
+    #[test]
+    fn freshness_intent_tracks_recent_years() {
+        let year = current_year().to_string();
+        assert!(freshness_intent(&[year]));
+        assert!(freshness_intent(&[(current_year() + 1).to_string()]));
+        assert!(!freshness_intent(&["1999".into()]));
+        assert!(freshness_intent(&["اخبار".into()]));
     }
 }
